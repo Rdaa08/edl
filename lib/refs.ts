@@ -30,3 +30,31 @@ export function pagesShort(pages: number[]): string {
   }
   return parts.length ? `p. ${parts.join(', ')}` : '';
 }
+
+export type Segment = { surah: number; name: string; meaning: string; from: number; to: number; whole: boolean };
+
+/** Ce qu'il y a sur une page, sourate par sourate : « 18 · Al Kahf, versets 75 à 83 ». */
+export function pageSegments(page: number): Segment[] {
+  const [s1, a1, s2, a2] = PAGES[page - 1];
+  const out: Segment[] = [];
+  for (let s = s1; s <= s2; s++) {
+    const info = SURAHS[s - 1];
+    const from = s === s1 ? a1 : 1;
+    const to = s === s2 ? a2 : info.ayahs;
+    out.push({ surah: s, name: info.name, meaning: info.meaning, from, to, whole: from === 1 && to === info.ayahs });
+  }
+  return out;
+}
+
+export function segmentText(sg: Segment): string {
+  if (sg.from === sg.to) return `verset ${sg.from}`;
+  return `versets ${sg.from} à ${sg.to}`;
+}
+
+/** « p. 293-294 · Al Kahf » : pages + sourates concernées */
+export function pagesWithSurahs(pages: number[]): string {
+  if (!pages.length) return '';
+  const names: string[] = [];
+  for (const p of pages) for (const sg of pageSegments(p)) if (!names.includes(sg.name)) names.push(sg.name);
+  return `${pagesShort(pages)} · ${names.join(', ')}`;
+}

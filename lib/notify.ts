@@ -1,6 +1,6 @@
 import { addDays, formatDuration, timeToMinutes, weekday } from './dates';
 import { hasLog, planForDate } from './planner';
-import { pagesShort } from './refs';
+import { pagesShort, pagesWithSurahs } from './refs';
 import type { AppState } from './types';
 import type { PushPayload } from './push';
 
@@ -48,7 +48,7 @@ function reminderText(plan: ReturnType<typeof planForDate>): string {
   const dur = formatDuration(slot.minutes);
   const by = (r: string) => plan.items.filter((i) => i.role === r).map((i) => i.page);
   const parts: string[] = [];
-  if (by('etude').length) parts.push(`étude ${pagesShort(by('etude'))}`);
+  if (by('etude').length) parts.push(`étude ${pagesWithSurahs(by('etude'))}`);
   if (by('recent').length) parts.push(`révision ${pagesShort(by('recent'))}`);
   if (by('entretien').length) parts.push(`entretien ${pagesShort(by('entretien'))}`);
   return `${dur} : ${parts.join(' · ') || 'séance prévue'}`;

@@ -119,7 +119,7 @@ describe('notifications', () => {
     expect(dueNotifications(s, '2027-01-06', 10).map((d) => d.key)).toEqual(['bilan:2027-01-05']);
     expect(dueNotifications(s, '2027-01-05', 19 * 60)).toEqual([]);
     const txt = dueNotifications(s, '2027-01-04', 20 * 60)[0].payload.body;
-    expect(txt).toBe('2 h : étude p. 293-294');
+    expect(txt).toBe("2 h : étude p. 293-294 · Al Isrâ', Al Kahf");
   });
   it('pas de rappel si le bilan est fait', () => {
     let s = rState();

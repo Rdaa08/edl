@@ -2,7 +2,7 @@
 import { useMemo } from 'react';
 import { addDays, cap, diffDays, formatDuration, formatLong, jourNom, weekKey } from '@/lib/dates';
 import { simulate } from '@/lib/planner';
-import { pagesShort } from '@/lib/refs';
+import { pagesWithSurahs } from '@/lib/refs';
 import type { AppState } from '@/lib/types';
 import { SLOT_LABEL } from './editors';
 
@@ -46,9 +46,9 @@ export function Week({ state, today, update }: { state: AppState; today: string;
             {off ? <p className="muted small">Indisponible</p> : !p.slot ? <p className="muted small">Repos</p> : (
               <>
                 <p className="small">{SLOT_LABEL[p.slot.kind]} · {formatDuration(p.slot.minutes)}</p>
-                {by('etude').length > 0 && <p className="small muted">Étude {pagesShort(by('etude'))}</p>}
-                {by('recent').length > 0 && <p className="small muted">Révision {pagesShort(by('recent'))}</p>}
-                {by('entretien').length > 0 && <p className="small muted">Entretien {pagesShort(by('entretien'))}</p>}
+                {by('etude').length > 0 && <p className="small muted">Étude {pagesWithSurahs(by('etude'))}</p>}
+                {by('recent').length > 0 && <p className="small muted">Révision {pagesWithSurahs(by('recent'))}</p>}
+                {by('entretien').length > 0 && <p className="small muted">Entretien {pagesWithSurahs(by('entretien'))}</p>}
               </>
             )}
           </div>
