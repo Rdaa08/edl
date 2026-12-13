@@ -7,31 +7,34 @@ EDL est une web app qui te dit chaque jour quoi étudier et quoi réviser dans l
 - Envoie un rappel de séance et un rappel de bilan chaque jour, aux heures que tu choisis.
 - Une installation sert une seule personne. Pour l'utiliser à plusieurs, chacun installe sa propre copie (voir plus bas) : c'est gratuit.
 
-## Installer EDL (environ 15 minutes, sans coder)
+## Installer EDL (environ 10 minutes, sans coder)
 
-Il te faut un compte [GitHub](https://github.com) et un compte [Vercel](https://vercel.com) (offre gratuite « Hobby »).
+Il te faut un compte [GitHub](https://github.com) et un compte [Vercel](https://vercel.com) (offre gratuite « Hobby »). Connecte-toi d'abord à Vercel avec ton compte GitHub.
 
-### 1. Récupérer le code
+### 1. Créer ta copie en un clic
 
-- **Si tu es le propriétaire du dépôt :** rien à faire, passe à l'étape 2.
-- **Si quelqu'un t'a donné accès au dépôt :** ouvre-le sur GitHub, puis clique sur « Use this template » ou « Fork » pour en avoir ta propre copie.
+[![Déployer sur Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https%3A%2F%2Fgithub.com%2FRdaa08%2Fedl&project-name=edl&repository-name=edl&env=EDL_PASSWORD&envDescription=Mot%20de%20passe%20qui%20prot%C3%A8ge%20ton%20app%20EDL&products=%5B%7B%22type%22%3A%22integration%22%2C%22protocol%22%3A%22storage%22%2C%22productSlug%22%3A%22neon%22%2C%22integrationSlug%22%3A%22neon%22%7D%5D)
 
-### 2. Créer le projet sur Vercel
+Ce bouton fait trois choses : il copie le code sur ton GitHub, crée ton projet sur Vercel et propose d'ajouter la base de données gratuite Neon.
 
-1. Sur Vercel, clique sur **Add New… → Project**.
-2. Choisis ton dépôt `edl` et clique sur **Import**.
-3. Ouvre **Environment Variables** et ajoute :
-   - `EDL_PASSWORD` : le mot de passe qui protégera ton app. Choisis-en un solide.
+1. Clique sur le bouton, puis choisis où créer ta copie sur GitHub.
+2. Si Vercel propose **Neon**, accepte : c'est la base de données (offre gratuite). Sinon, fais l'étape 2 ci-dessous.
+3. Dans `EDL_PASSWORD`, choisis le mot de passe qui protégera ton app.
 4. Clique sur **Deploy**. Le premier déploiement prend environ 1 minute.
 
-### 3. Ajouter la base de données
+### 2. Vérifier la base de données
 
-1. Dans ton projet Vercel, ouvre l'onglet **Storage**.
-2. Clique sur **Create Database**, choisis **Neon** (Postgres), offre gratuite, région Europe si tu y vis.
-3. Relie-la à ton projet. Vercel ajoute tout seul la variable `DATABASE_URL`.
-4. Dans l'onglet **Deployments**, ouvre le dernier déploiement, puis menu **⋯ → Redeploy**, pour qu'il prenne la base en compte.
+Dans ton projet Vercel, ouvre l'onglet **Storage**. Si aucune base n'est reliée :
+
+1. Clique sur **Create Database**, choisis **Neon** (Postgres), offre gratuite, région Europe si tu y vis.
+2. Relie-la à ton projet. Vercel ajoute tout seul les variables de connexion.
+3. Dans l'onglet **Deployments**, ouvre le dernier déploiement, puis menu **⋯ → Redeploy**.
 
 Les tables sont créées automatiquement au premier lancement.
+
+### 3. Mettre à jour plus tard
+
+Ta copie est indépendante : tes données restent chez toi, mais elle ne reçoit pas toute seule les améliorations faites sur ce dépôt. Pour les récupérer, il faut recopier les fichiers modifiés dans ta copie sur GitHub ; Vercel remet alors l'app en ligne tout seul.
 
 ### 4. Premier lancement
 
