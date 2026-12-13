@@ -9,13 +9,15 @@ type Section = 'objectifs' | 'niveau' | 'semaine' | 'rythme' | 'rappels' | null;
 export function SettingsView({ state, update }: { state: AppState; update: (fn: (s: AppState) => AppState) => void }) {
   const [open, setOpen] = useState<Section>(null);
   const [draft, setDraft] = useState<AppState>(state);
+  const [doneUntil, setDoneUntil] = useState<Record<string, number>>({});
   useEffect(() => { if (!open) setDraft(state); }, [state, open]);
 
   const save = () => {
     update((s) => {
       const next = { ...s, levels: draft.levels, goals: draft.goals, slots: draft.slots, settings: draft.settings };
-      return { ...next, pages: buildPages({ settings: next.settings, levels: next.levels, goals: next.goals, slots: next.slots }, s.pages) };
+      return { ...next, pages: buildPages({ settings: next.settings, levels: next.levels, goals: next.goals, slots: next.slots, doneUntil }, s.pages) };
     });
+    setDoneUntil({});
     setOpen(null);
   };
 
@@ -40,7 +42,7 @@ export function SettingsView({ state, update }: { state: AppState; update: (fn: 
   return (
     <main>
       <h1>Réglages</h1>
-      {section('objectifs', 'Objectifs', <GoalsEditor goals={draft.goals} onChange={(goals) => setDraft({ ...draft, goals })} />)}
+      {section('objectifs', 'Objectifs', <GoalsEditor goals={draft.goals} onChange={(goals) => setDraft({ ...draft, goals })} doneUntil={doneUntil} onDoneUntil={setDoneUntil} />)}
       {section('semaine', 'Semaine type', <SlotsEditor slots={draft.slots} onChange={(slots) => setDraft({ ...draft, slots })} />)}
       {section('rythme', 'Rythme', <RhythmEditor settings={draft.settings} onChange={(settings) => setDraft({ ...draft, settings })} />)}
       {section('rappels', 'Heures et début', <RemindersEditor settings={draft.settings} onChange={(settings) => setDraft({ ...draft, settings })} />)}

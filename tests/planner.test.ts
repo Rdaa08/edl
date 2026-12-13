@@ -127,3 +127,14 @@ describe('notifications', () => {
     expect(dueNotifications(s, '2027-01-05', 20 * 60 + 5)).toEqual([]);
   });
 });
+
+describe('pages reprises en cours de route', () => {
+  it('marque les pages déjà reprises sans perdre l’historique', () => {
+    let s = rState();
+    s = applyBilan(s, { date: '2027-01-04', slotId: 'x', items: [{ page: 293, role: 'etude', done: 'fait', grade: 'bien' }] });
+    const pages = buildPages({ settings: s.settings, levels: s.levels, goals: s.goals, slots: s.slots, doneUntil: { g1: 300 } }, s.pages);
+    expect(pages[293]).toEqual(s.pages[293]);
+    expect(pages[300].status).toBe('revision');
+    expect(pages[301].status).toBe('a_etudier');
+  });
+});
