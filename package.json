@@ -1,0 +1,31 @@
+{
+  "name": "edl",
+  "version": "0.1.0",
+  "private": true,
+  "description": "EDL : suivi d'étude et de révision du Coran (mushaf de Médine)",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "gen:quran": "node scripts/gen-quran-data.mjs",
+    "gen:vapid": "node scripts/gen-vapid.mjs"
+  },
+  "dependencies": {
+    "@neondatabase/serverless": "1.2.2",
+    "next": "16.5.1",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "web-push": "4.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "22.15.0",
+    "@types/react": "19.3.3",
+    "@types/react-dom": "19.2.3",
+    "@types/web-push": "3.6.4",
+    "quran-meta": "7.1.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}
