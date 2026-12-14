@@ -12,9 +12,14 @@ export default function Login() {
   }, []);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    // Lit le formulaire directement : le remplissage auto d'iOS ne déclenche pas toujours onChange.
+    const fd = new FormData(e.currentTarget as HTMLFormElement);
+    const username = String(fd.get('username') ?? '').trim();
+    const password = String(fd.get('password') ?? '');
+    if (!username || !password) { setErr('Entre ton identifiant et ton mot de passe.'); return; }
     setBusy(true);
     setErr('');
-    const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password: pw }) });
+    const r = await fetch('/api/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ username, password }) });
     setBusy(false);
     if (r.ok) window.location.href = '/';
     else setErr(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Connexion impossible.');
@@ -25,13 +30,13 @@ export default function Login() {
       <p className="muted">Étude et révision du Coran, ensemble.</p>
       <form className="card stack" onSubmit={submit}>
         <label>Identifiant
-          <input autoCapitalize="none" autoCorrect="off" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} style={{ width: '100%', marginTop: 6 }} autoFocus />
+          <input name="username" autoCapitalize="none" autoCorrect="off" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} style={{ width: '100%', marginTop: 6 }} autoFocus />
         </label>
         <label>Mot de passe
-          <input type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} style={{ width: '100%', marginTop: 6 }} />
+          <input name="password" type="password" autoComplete="current-password" value={pw} onChange={(e) => setPw(e.target.value)} style={{ width: '100%', marginTop: 6 }} />
         </label>
         {err && <p className="err">{err}</p>}
-        <button className="primary block" disabled={busy || !pw || !username}>Se connecter</button>
+        <button className="primary block" disabled={busy}>Se connecter</button>
       </form>
       <p className="small muted">Pas encore de compte ? Demande-le au capitaine de ton groupe.</p>
     </main>

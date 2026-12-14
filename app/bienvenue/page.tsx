@@ -9,15 +9,20 @@ export default function Bienvenue() {
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value });
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    // Lit le formulaire directement : le remplissage auto d'iOS ne déclenche pas toujours onChange.
+    const fd = new FormData(e.currentTarget as HTMLFormElement);
+    const data = Object.fromEntries((Object.keys(f) as (keyof typeof f)[]).map((k) => [k, String(fd.get(k) ?? '')]));
+    if (!data.code || !data.name || !data.username) { setErr('Remplis le code, ton prénom et ton identifiant.'); return; }
+    if (data.password.length < 6) { setErr('Le mot de passe doit faire au moins 6 caractères.'); return; }
     setBusy(true);
     setErr('');
-    const r = await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(f) });
+    const r = await fetch('/api/setup', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
     setBusy(false);
     if (r.ok) window.location.href = '/';
     else setErr(((await r.json().catch(() => ({}))) as { error?: string }).error ?? 'Création impossible.');
   }
   const field = (k: keyof typeof f, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}) => (
-    <label>{label}<input value={f[k]} onChange={set(k)} style={{ width: '100%', marginTop: 6 }} {...props} /></label>
+    <label>{label}<input name={k} value={f[k]} onChange={set(k)} style={{ width: '100%', marginTop: 6 }} {...props} /></label>
   );
   return (
     <main>
@@ -31,7 +36,7 @@ export default function Bienvenue() {
         {field('username', 'Ton identifiant', { autoCapitalize: 'none', autoCorrect: 'off', autoComplete: 'username' })}
         {field('password', 'Ton mot de passe (6 caractères au moins)', { type: 'password', autoComplete: 'new-password' })}
         {err && <p className="err">{err}</p>}
-        <button className="primary block" disabled={busy || !f.code || !f.name || !f.username || f.password.length < 6}>Créer le groupe</button>
+        <button className="primary block" disabled={busy}>Créer le groupe</button>
       </form>
     </main>
   );
