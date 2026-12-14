@@ -1,26 +1,25 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { addDays, cap, diffDays, formatDuration, formatLong, formatShort } from '@/lib/dates';
-import { applyBilan, hasLog, planForDate, studyQueue, type DayPlan } from '@/lib/planner';
+import { applyBilan, hasLog, isExtra, planExtra, planForDate, roleForPage, studyQueue, type DayPlan, type ExtraKind } from '@/lib/planner';
 import { ROLE_LABEL, pageSegments, segmentText } from '@/lib/refs';
-import type { AppState, Grade, ItemResult, ItemRole, PlanItem } from '@/lib/types';
-import { SLOT_LABEL } from './editors';
+import { newId } from '@/lib/defaults';
+import type { AppState, Grade, ItemResult, ItemRole, LogEntry, PlanItem } from '@/lib/types';
+import { SLOT_LABEL, Seg } from './editors';
 
 const ROLES: ItemRole[] = ['etude', 'recent', 'entretien'];
-const ROLE_HINT: Record<ItemRole, string> = {
-  etude: 'Nouvelles pages à travailler et à réciter',
-  recent: 'Pages étudiées récemment qui reviennent aujourd’hui',
-  entretien: 'Pages solides, pour ne pas les perdre',
-};
+const GRADES: [Grade, string][] = [['faible', 'Difficile'], ['moyen', 'Moyen'], ['bien', 'Bien']];
+type Update = (fn: (s: AppState) => AppState) => void;
 
 export function Today({ state, today, update, openBilan }: {
-  state: AppState; today: string; update: (fn: (s: AppState) => AppState) => void; openBilan: boolean;
+  state: AppState; today: string; update: Update; openBilan: boolean;
 }) {
   const yesterday = addDays(today, -1);
   const yPlan = useMemo(() => planForDate(state, yesterday), [state, yesterday]);
   const yMissing = yPlan.slot && yPlan.items.length > 0 && !hasLog(state, yesterday);
   const [date, setDate] = useState(today);
   const [convert, setConvert] = useState(false);
+  const [extra, setExtra] = useState(false);
 
   const basePlan = useMemo(() => planForDate(state, date), [state, date]);
   const plan = useMemo<DayPlan>(() => {
@@ -28,8 +27,18 @@ export function Today({ state, today, update, openBilan }: {
     return planForDate({ ...state, slots: state.slots.map((s) => (s.id === basePlan.slot!.id ? { ...s, kind: 'revision' } : s)) }, date);
   }, [convert, basePlan, state, date]);
 
-  const log = state.logs.find((l) => l.date === date);
+  const log = state.logs.find((l) => l.date === date && !isExtra(l));
+  const extras = state.logs.filter((l) => l.date === date && isExtra(l));
   const beforeStart = diffDays(today, state.settings.startDate) < 0;
+  const label = date === today ? "Aujourd'hui" : 'Hier';
+
+  if (extra) {
+    return <main><ExtraSession state={state} today={today} update={update} close={() => setExtra(false)} /></main>;
+  }
+
+  const extraButton = !beforeStart && (
+    <button type="button" className="ghost block" onClick={() => setExtra(true)}>+ Séance en plus</button>
+  );
 
   return (
     <main>
@@ -48,19 +57,32 @@ export function Today({ state, today, update, openBilan }: {
         </>
       ) : !plan.slot ? (
         <>
-          <Hero label={date === today ? "Aujourd'hui" : 'Hier'} title={cap(formatLong(date))} sub="Jour de repos" />
-          <div className="card"><p className="muted">Pas de séance prévue. Tu peux changer ta semaine dans l&apos;onglet Semaine.</p></div>
+          <Hero label={label} title={cap(formatLong(date))} sub="Jour de repos" />
+          <p className="muted small">Pas de séance prévue. Tu as du temps quand même ? Ajoute une séance en plus.</p>
+          {extraButton}
         </>
       ) : log ? (
         <>
-          <Hero label={date === today ? "Aujourd'hui" : 'Hier'} title={cap(formatLong(date))} sub={`${SLOT_LABEL[plan.slot.kind]} · ${formatDuration(plan.slot.minutes)}`} done={log.items.filter((i) => i.done !== 'non').length} total={log.items.length} />
+          <Hero label={label} title={cap(formatLong(date))} sub={`${SLOT_LABEL[plan.slot.kind]} · ${formatDuration(plan.slot.minutes)}`} done={log.items.filter((i) => i.done !== 'non').length} total={log.items.length} />
+          <div className="banner good">Séance validée{log.recited ? ', récitée à quelqu’un' : ''}. Bravo !</div>
+          {extraButton}
           <LogSummary log={log} />
         </>
       ) : (
-        <Session key={date + String(convert)} state={state} plan={plan} update={update} isToday={date === today}
-          convertBanner={basePlan.suggestConvert ? { backlog: basePlan.backlog, on: convert, toggle: () => setConvert(!convert) } : null}
-          focusBilan={openBilan} />
+        <>
+          <Session key={date + String(convert)} state={state} plan={plan} update={update} isToday={date === today}
+            convertBanner={basePlan.suggestConvert ? { backlog: basePlan.backlog, on: convert, toggle: () => setConvert(!convert) } : null}
+            focusBilan={openBilan} after={date === today ? extraButton : null} />
+        </>
       )}
+
+      {extras.length > 0 && (
+        <>
+          <h3>Séance{extras.length > 1 ? 's' : ''} en plus</h3>
+          {extras.map((l) => <LogSummary key={l.slotId} log={l} compact />)}
+        </>
+      )}
+      {plan.slot && !log && !beforeStart && <div className="savebar-space" />}
     </main>
   );
 }
@@ -125,10 +147,8 @@ export function PlanList({ items }: { items: PlanItem[] }) {
             <h3 className="role-title"><span className={`tag tag-${role}`}>{ROLE_LABEL[role]}</span></h3>
             {its.map((it) => (
               <div key={it.page} className={`pcard role-${role}`}>
-                <div className="pbody">
-                  <div className="ptitle">Page {it.page}</div>
-                  <PageRef page={it.page} />
-                </div>
+                <div className="ptitle">Page {it.page}</div>
+                <PageRef page={it.page} />
               </div>
             ))}
           </section>
@@ -138,23 +158,101 @@ export function PlanList({ items }: { items: PlanItem[] }) {
   );
 }
 
+// ---------- Saisie d'une séance (prévue ou ponctuelle) ----------
+
 type Draft = { items: ItemResult[]; recited: boolean; note: string };
 const draftKey = (date: string) => `edl-draft-${date}`;
+const toDraft = (items: PlanItem[]): Draft => ({ items: items.map((i) => ({ ...i, done: 'non' })), recited: false, note: '' });
 
-function Session({ state, plan, update, isToday, convertBanner, focusBilan }: {
-  state: AppState; plan: DayPlan; update: (fn: (s: AppState) => AppState) => void; isToday: boolean;
+/** Liste des pages à cocher et à noter, avec la barre de validation collée en bas de l'écran. */
+function SessionItems({ d, setD, onSave, removable, extraAction, requireDone }: {
+  d: Draft; setD: (fn: (d: Draft) => Draft) => void; onSave: () => void; removable?: boolean; extraAction?: React.ReactNode;
+  /** Séance ponctuelle : au moins une page doit être faite */
+  requireDone?: boolean;
+}) {
+  const set = (page: number, role: ItemRole, patch: Partial<ItemResult>) =>
+    setD((cur) => ({ ...cur, items: cur.items.map((it) => (it.page === page && it.role === role ? { ...it, ...patch } : it)) }));
+  const toggle = (it: ItemResult) => set(it.page, it.role, it.done === 'non' ? { done: 'fait' } : { done: 'non', grade: undefined });
+  const remove = (it: ItemResult) => setD((cur) => ({ ...cur, items: cur.items.filter((x) => !(x.page === it.page && x.role === it.role)) }));
+
+  const done = d.items.filter((i) => i.done !== 'non').length;
+  const ungraded = d.items.filter((i) => i.done !== 'non' && !i.grade).length;
+  const notDone = d.items.length - done;
+
+  return (
+    <>
+      {ROLES.map((role) => {
+        const its = d.items.filter((i) => i.role === role);
+        if (!its.length) return null;
+        return (
+          <section key={role}>
+            <h3 className="role-title"><span className={`tag tag-${role}`}>{ROLE_LABEL[role]}</span></h3>
+            {its.map((it) => {
+              const checked = it.done !== 'non';
+              return (
+                <div key={it.page} className={`pcard role-${role}${checked ? ' checked' : ''}`}>
+                  <div className="prow">
+                    <button type="button" className={`check${checked ? ' on' : ''}`} aria-pressed={checked} aria-label={checked ? `Décocher la page ${it.page}` : `Cocher la page ${it.page}`} onClick={() => toggle(it)}>
+                      {checked ? '✓' : ''}
+                    </button>
+                    <div className="pbody" onClick={() => toggle(it)}>
+                      <div className="ptitle">Page {it.page}{it.done === 'partiel' && <span className="muted small"> · en partie</span>}</div>
+                      <PageRef page={it.page} />
+                    </div>
+                    {removable && <button type="button" className="x" aria-label={`Retirer la page ${it.page}`} onClick={() => remove(it)}>×</button>}
+                  </div>
+                  <div className="grades">
+                    {GRADES.map(([g, l]) => (
+                      <button key={g} type="button" className={`g g-${g}${it.grade === g ? ' on' : ''}`}
+                        onClick={() => set(it.page, it.role, { grade: g, done: it.done === 'non' ? 'fait' : it.done })}>{l}</button>
+                    ))}
+                    {checked && (
+                      <button type="button" className={`g g-part${it.done === 'partiel' ? ' on' : ''}`} aria-pressed={it.done === 'partiel'}
+                        onClick={() => set(it.page, it.role, { done: it.done === 'partiel' ? 'fait' : 'partiel' })}>En partie</button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </section>
+        );
+      })}
+
+      {extraAction}
+
+      <details className="card note">
+        <summary>Note et récitation{d.recited || d.note ? ' ✓' : ''}</summary>
+        <label className="row small"><input type="checkbox" checked={d.recited} onChange={(e) => setD((c) => ({ ...c, recited: e.target.checked }))} /> Récité à quelqu&apos;un</label>
+        <textarea placeholder="Passage qui accroche, verset confondu…" value={d.note} onChange={(e) => setD((c) => ({ ...c, note: e.target.value }))} />
+      </details>
+
+      <div className="savebar">
+        <div className="savebar-in">
+          <button type="button" className="allgood" onClick={() => setD((c) => ({ ...c, items: c.items.map((i) => ({ ...i, done: 'fait', grade: 'bien' })) }))}>Tout bien</button>
+          <button type="button" className="primary" disabled={ungraded > 0 || d.items.length === 0 || (requireDone && done === 0)} onClick={onSave}>
+            {requireDone && done === 0 ? 'Coche les pages faites' : ungraded > 0 ? `${ungraded} page${ungraded > 1 ? 's' : ''} à noter` : notDone === 0 ? 'Valider la séance' : notDone === d.items.length ? 'Valider : rien fait' : `Valider (${notDone} non faite${notDone > 1 ? 's' : ''})`}
+          </button>
+        </div>
+      </div>
+    </>
+  );
+}
+
+function Session({ state, plan, update, isToday, convertBanner, focusBilan, after }: {
+  state: AppState; plan: DayPlan; update: Update; isToday: boolean; after: React.ReactNode;
   convertBanner: { backlog: number; on: boolean; toggle: () => void } | null; focusBilan: boolean;
 }) {
-  const [d, setD] = useState<Draft>(() => ({ items: plan.items.map((i) => ({ ...i, done: 'non' })), recited: false, note: '' }));
+  const [d, setDraft] = useState<Draft>(() => toDraft(plan.items));
+  const setD = (fn: (d: Draft) => Draft) => setDraft(fn);
 
-  // Les cases cochées restent en mémoire sur l'appareil jusqu'à la validation
+  // Les pages cochées restent en mémoire sur l'appareil jusqu'à la validation
   useEffect(() => {
     try {
       const raw = localStorage.getItem(draftKey(plan.date));
       if (raw) {
         const saved = JSON.parse(raw) as Draft;
         const same = plan.items.every((p) => saved.items.some((s) => s.page === p.page && s.role === p.role));
-        if (same) setD(saved);
+        if (same) setDraft(saved);
       }
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -163,16 +261,10 @@ function Session({ state, plan, update, isToday, convertBanner, focusBilan }: {
     try { localStorage.setItem(draftKey(plan.date), JSON.stringify(d)); } catch {}
   }, [d, plan.date]);
   useEffect(() => {
-    if (focusBilan) document.getElementById('valider')?.scrollIntoView({ behavior: 'smooth' });
+    if (focusBilan) window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
   }, [focusBilan]);
 
-  const set = (page: number, role: ItemRole, patch: Partial<ItemResult>) =>
-    setD((cur) => ({ ...cur, items: cur.items.map((it) => (it.page === page && it.role === role ? { ...it, ...patch } : it)) }));
-  const toggle = (it: ItemResult) => set(it.page, it.role, it.done === 'non' ? { done: 'fait' } : { done: 'non', grade: undefined });
-
   const done = d.items.filter((i) => i.done !== 'non').length;
-  const ungraded = d.items.filter((i) => i.done !== 'non' && !i.grade).length;
-  const notDone = d.items.length - done;
   const nextStudy = plan.slot!.kind !== 'revision' ? studyQueue(state).find((p) => !d.items.some((i) => i.page === p)) : undefined;
 
   const save = () => {
@@ -191,74 +283,129 @@ function Session({ state, plan, update, isToday, convertBanner, focusBilan }: {
         </div>
       )}
 
-      <p className="muted small">Coche chaque page dès qu&apos;elle est faite, puis indique comment elle est passée.</p>
-
-      {ROLES.map((role) => {
-        const its = d.items.filter((i) => i.role === role);
-        if (!its.length) return null;
-        return (
-          <section key={role}>
-            <h3 className="role-title"><span className={`tag tag-${role}`}>{ROLE_LABEL[role]}</span> <span className="muted small">{ROLE_HINT[role]}</span></h3>
-            {its.map((it) => {
-              const checked = it.done !== 'non';
-              return (
-                <div key={it.page} className={`pcard role-${role}${checked ? ' checked' : ''}`}>
-                  <div className="prow">
-                    <button type="button" className={`check${checked ? ' on' : ''}`} aria-pressed={checked} aria-label={checked ? `Décocher la page ${it.page}` : `Cocher la page ${it.page}`} onClick={() => toggle(it)}>
-                      {checked ? '✓' : ''}
-                    </button>
-                    <div className="pbody" onClick={() => toggle(it)}>
-                      <div className="ptitle">Page {it.page}</div>
-                      <PageRef page={it.page} />
-                    </div>
-                  </div>
-                  {checked && (
-                    <div className="pgrade">
-                      <div className="grades">
-                        {(['faible', 'moyen', 'bien'] as Grade[]).map((g) => (
-                          <button key={g} type="button" className={`g g-${g}${it.grade === g ? ' on' : ''}`} onClick={() => set(it.page, it.role, { grade: g })}>
-                            {g === 'faible' ? 'Difficile' : g === 'moyen' ? 'Moyen' : 'Bien'}
-                          </button>
-                        ))}
-                      </div>
-                      <label className="partial small">
-                        <input type="checkbox" checked={it.done === 'partiel'} onChange={(e) => set(it.page, it.role, { done: e.target.checked ? 'partiel' : 'fait' })} /> Faite en partie seulement
-                      </label>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </section>
-        );
-      })}
-
-      {nextStudy && (
-        <button type="button" className="ghost block" onClick={() => setD({ ...d, items: [...d.items, { page: nextStudy, role: 'etude', done: 'fait' }] })}>
-          + J&apos;ai aussi étudié la page {nextStudy}
-        </button>
-      )}
-
-      <div className="card stack" id="valider">
-        <div className="row between">
-          <strong>Fin de séance</strong>
-          <button type="button" className="link small" onClick={() => setD({ ...d, items: d.items.map((i) => ({ ...i, done: 'fait', grade: 'bien' })) })}>Tout fait, tout bien</button>
-        </div>
-        <label className="row small"><input type="checkbox" checked={d.recited} onChange={(e) => setD({ ...d, recited: e.target.checked })} /> Récité à quelqu&apos;un</label>
-        <textarea placeholder="Note (passage qui accroche, verset confondu…)" value={d.note} onChange={(e) => setD({ ...d, note: e.target.value })} />
-        {ungraded > 0 && <p className="small muted">Il reste {ungraded} page{ungraded > 1 ? 's' : ''} cochée{ungraded > 1 ? 's' : ''} à noter.</p>}
-        <button type="button" className="primary block" disabled={ungraded > 0} onClick={save}>
-          {notDone === 0 ? 'Valider la séance' : notDone === d.items.length ? 'Valider : séance non faite' : `Valider (${notDone} page${notDone > 1 ? 's' : ''} non faite${notDone > 1 ? 's' : ''})`}
-        </button>
-      </div>
+      <SessionItems d={d} setD={setD} onSave={save} extraAction={(
+        <>
+          {nextStudy && (
+            <button type="button" className="ghost block" onClick={() => setD((c) => ({ ...c, items: [...c.items, { page: nextStudy, role: 'etude', done: 'fait' }] }))}>
+              + J&apos;ai aussi étudié la page {nextStudy}
+            </button>
+          )}
+          {after}
+        </>
+      )} />
     </>
   );
 }
 
-function LogSummary({ log }: { log: AppState['logs'][number] }) {
+// ---------- Séance en plus ----------
+
+const MINUTES = [15, 30, 45, 60, 90, 120];
+
+function ExtraSession({ state, today, update, close }: { state: AppState; today: string; update: Update; close: () => void }) {
+  const [date, setDate] = useState(today);
+  const [minutes, setMinutes] = useState<number | null>(null);
+  const [kind, setKind] = useState<ExtraKind | undefined>(undefined);
+  const [d, setD] = useState<Draft | null>(null);
+  const [addPage, setAddPage] = useState('');
+  const [addErr, setAddErr] = useState('');
+
+  const plan = useMemo(() => (minutes ? planExtra(state, date, minutes, kind) : null), [state, date, minutes, kind]);
+  // Nouvelle proposition quand le temps, le type ou le jour change (pas à chaque synchronisation)
+  useEffect(() => {
+    setD(minutes ? toDraft(planExtra(state, date, minutes, kind).items) : null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [minutes, kind, date]);
+
+  const add = () => {
+    const page = Number(addPage);
+    if (!Number.isInteger(page) || page < 1 || page > 604) { setAddErr('Indique un numéro de page entre 1 et 604.'); return; }
+    const role = roleForPage(state, page);
+    if (!role) { setAddErr(`La page ${page} n'est dans aucun de tes objectifs. Ajoute-la d'abord dans les réglages.`); return; }
+    if (d?.items.some((i) => i.page === page)) { setAddErr(`La page ${page} est déjà dans la liste.`); return; }
+    setD((c) => ({ ...(c ?? toDraft([])), items: [...(c?.items ?? []), { page, role, done: 'fait' }] }));
+    setAddPage('');
+    setAddErr('');
+  };
+
+  const save = () => {
+    if (!d || !plan) return;
+    update((s) => applyBilan(s, {
+      date, slotId: `extra-${newId()}`, extra: { minutes: minutes!, kind: plan.kind },
+      items: d.items, recited: d.recited, note: d.note.trim() || undefined,
+    }));
+    close();
+  };
+
   return (
     <>
-      <div className="banner good">Séance validée{log.recited ? ', récitée à quelqu’un' : ''}. Bravo, à demain !</div>
+      <button type="button" className="link" onClick={close}>← Retour</button>
+      <div className="hero">
+        <div>
+          <p className="hero-label">Séance en plus</p>
+          <h1>{minutes ? `${formatDuration(minutes)} de ${plan?.kind === 'etude' ? 'étude' : 'révision'}` : 'Combien de temps as-tu ?'}</h1>
+          <p className="hero-sub">{date === today ? "Aujourd'hui" : cap(formatLong(date))}</p>
+        </div>
+      </div>
+
+      <div className="chips" role="group" aria-label="Temps disponible">
+        {MINUTES.map((m) => (
+          <button key={m} type="button" className={`g${minutes === m ? ' on-accent' : ''}`} onClick={() => { setMinutes(m); setKind(undefined); }}>{formatDuration(m)}</button>
+        ))}
+      </div>
+      <div className="row small muted" style={{ marginTop: 8 }}>
+        <span>Séance faite</span>
+        <Seg value={date === today ? 'auj' : 'hier'} options={[['auj', "aujourd'hui"], ['hier', 'hier']]} onChange={(v) => setDate(v === 'auj' ? today : addDays(today, -1))} />
+      </div>
+
+      {plan && d && (
+        <>
+          <div className="banner small">
+            <strong>Conseil :</strong> {plan.reason}
+            <div className="row" style={{ marginTop: 8 }}>
+              <Seg value={plan.kind} options={[['revision', plan.suggested === 'revision' ? 'Révision (conseillé)' : 'Révision'], ['etude', plan.suggested === 'etude' ? 'Étude (conseillé)' : 'Étude']]} onChange={(v) => setKind(v)} />
+            </div>
+          </div>
+          {plan.kind === 'etude' && minutes! < 60 / state.settings.studyPagesPerHour && plan.items.length > 0 && (
+            <p className="small muted">À ton rythme, une page prend plus de {formatDuration(minutes!)} : commence-la et touche « En partie » si tu ne la finis pas.</p>
+          )}
+          {plan.items.length === 0 && <p className="muted small">Rien à proposer de ce côté. Essaie l&apos;autre type, ou ajoute une page à la main.</p>}
+
+          <SessionItems d={d} setD={(fn) => setD((c) => fn(c ?? toDraft([])))} onSave={save} removable requireDone extraAction={(
+            <div className="card stack">
+              <strong className="small">Tu as fait autre chose ? Ajoute la page</strong>
+              <div className="row">
+                <input type="number" inputMode="numeric" min={1} max={604} placeholder="N° de page" value={addPage}
+                  onChange={(e) => setAddPage(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') add(); }} />
+                <button type="button" onClick={() => add()}>Ajouter</button>
+              </div>
+              {addErr && <p className="err small">{addErr}</p>}
+            </div>
+          )} />
+          <div className="savebar-space" />
+        </>
+      )}
+    </>
+  );
+}
+
+function LogSummary({ log, compact }: { log: LogEntry; compact?: boolean }) {
+  const done = log.items.filter((it) => it.done !== 'non');
+  if (compact) {
+    return (
+      <div className="card">
+        <div className="row between">
+          <strong>{log.extra ? `${formatDuration(log.extra.minutes)} · ${SLOT_LABEL[log.extra.kind]}` : 'Séance'}</strong>
+          <span className="muted small">{done.length} page{done.length > 1 ? 's' : ''}</span>
+        </div>
+        <div className="row small" style={{ marginTop: 6 }}>
+          {done.map((it) => <span key={it.role + it.page}>p. {it.page} {it.grade && <GradeChip g={it.grade} />}</span>)}
+        </div>
+        {log.note && <p className="small muted">« {log.note} »</p>}
+      </div>
+    );
+  }
+  return (
+    <>
       {log.items.map((it) => (
         <div key={it.role + it.page} className={`pcard role-${it.role}${it.done !== 'non' ? ' checked' : ''}`}>
           <div className="prow">

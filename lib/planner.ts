@@ -145,6 +145,23 @@ export type DayPlan = {
   suggestConvert: boolean;
 };
 
+/** Pages d'étude pour une séance de `minutes` minutes. */
+function studyItems(state: AppState, date: string, minutes: number): PlanItem[] {
+  const items: PlanItem[] = [];
+  let budget = studyBudget(state.settings, minutes);
+  const re = pageToRestudy(state, date);
+  if (re) {
+    items.push({ page: re, role: 'etude' });
+    budget -= 1;
+  }
+  for (const p of studyQueue(state)) {
+    if (budget <= 0) break;
+    items.push({ page: p, role: 'etude' });
+    budget -= studyCost(state.pages[p]);
+  }
+  return items;
+}
+
 export function planForDate(state: AppState, date: string): DayPlan {
   const slot = slotForDate(state, date);
   const empty: DayPlan = { date, slot, items: [], backlog: 0, suggestConvert: false };
@@ -152,24 +169,10 @@ export function planForDate(state: AppState, date: string): DayPlan {
   const st = state.settings;
   const studyMin = slot.kind === 'etude' ? slot.minutes : slot.kind === 'mixte' ? slot.minutes / 2 : 0;
   const reviewMin = slot.minutes - studyMin;
-  const items: PlanItem[] = [];
+  const items: PlanItem[] = studyMin > 0 ? studyItems(state, date, studyMin) : [];
 
   const due = dueReviews(state, date);
   const typicalReview = reviewCapacity(st, 30);
-
-  if (studyMin > 0) {
-    let budget = studyBudget(st, studyMin);
-    const re = pageToRestudy(state, date);
-    if (re) {
-      items.push({ page: re, role: 'etude' });
-      budget -= 1;
-    }
-    for (const p of studyQueue(state)) {
-      if (budget <= 0) break;
-      items.push({ page: p, role: 'etude' });
-      budget -= studyCost(state.pages[p]);
-    }
-  }
 
   let backlog = 0;
   if (reviewMin > 0) {
@@ -184,6 +187,74 @@ export function planForDate(state: AppState, date: string): DayPlan {
   }
 
   return { date, slot, items, backlog, suggestConvert: slot.kind !== 'revision' && due.length > typicalReview * 3 };
+}
+
+export type ExtraKind = 'etude' | 'revision';
+
+export type ExtraPlan = {
+  kind: ExtraKind;
+  /** Type conseillé par l'app pour ce temps disponible */
+  suggested: ExtraKind;
+  /** Pourquoi ce conseil, en une phrase */
+  reason: string;
+  items: PlanItem[];
+};
+
+/** Nombre de jours d'avance pris sur les révisions quand rien n'est en retard. */
+const AHEAD_DAYS = 3;
+
+/**
+ * Séance ponctuelle : l'utilisateur a `minutes` minutes en plus, l'app propose quoi faire pour avancer.
+ * Révisions en retard d'abord ; sinon nouvelles pages si le temps le permet ; sinon révisions des jours suivants et entretien.
+ */
+export function planExtra(state: AppState, date: string, minutes: number, kind?: ExtraKind): ExtraPlan {
+  const due = dueReviews(state, date);
+  const queue = studyQueue(state);
+  let suggested: ExtraKind;
+  let reason: string;
+  if (due.length > 0) {
+    suggested = 'revision';
+    reason = `${due.length} page${due.length > 1 ? 's' : ''} de révision ${due.length > 1 ? 'sont dues' : 'est due'} : les rattraper d'abord allège tes prochaines séances.`;
+  } else if (queue.length > 0 && minutes >= 45) {
+    suggested = 'etude';
+    reason = 'Rien en retard : tu avances sur les nouvelles pages de ton objectif.';
+  } else if (queue.length > 0) {
+    suggested = 'revision';
+    reason = "Rien en retard et peu de temps : tu prends de l'avance sur les révisions des prochains jours.";
+  } else {
+    suggested = 'revision';
+    reason = 'Plus de nouvelle page à étudier : tu entretiens ce qui est acquis.';
+  }
+  const k = kind ?? suggested;
+  if (k === 'etude') {
+    const items = queue.length ? studyItems(state, date, minutes) : [];
+    return { kind: k, suggested, reason, items };
+  }
+  const cap = reviewCapacity(state.settings, minutes);
+  const soon: number[] = [];
+  for (let p = 1; p <= PAGE_COUNT; p++) {
+    const s = state.pages[p];
+    if (s?.status === 'revision' && s.due && diffDays(s.due, date) > 0 && diffDays(s.due, date) <= AHEAD_DAYS) soon.push(p);
+  }
+  soon.sort((a, b) => diffDays(state.pages[a].due!, state.pages[b].due!) || a - b);
+  const items: PlanItem[] = [...due, ...soon].slice(0, cap).map((page) => ({ page, role: 'recent' as const }));
+  const left = cap - items.length;
+  if (left > 0) maintenanceQueue(state).slice(0, left).forEach((page) => items.push({ page, role: 'entretien' }));
+  return { kind: k, suggested, reason, items };
+}
+
+/** Rôle d'une page ajoutée à la main dans une séance ponctuelle (null si elle est hors objectifs). */
+export function roleForPage(state: AppState, page: number): PlanItem['role'] | null {
+  const s = state.pages[page];
+  if (!s) return null;
+  if (s.status === 'a_etudier') return 'etude';
+  if (s.status === 'revision') return 'recent';
+  if (s.status === 'entretien') return 'entretien';
+  return null;
+}
+
+export function isExtra(log: LogEntry): boolean {
+  return log.slotId.startsWith('extra');
 }
 
 function minGrade(a: Grade, b: Grade): Grade {
@@ -218,12 +289,13 @@ export function applyBilan(state: AppState, log: LogEntry): AppState {
       cursor = it.page + 1 > PAGE_COUNT ? 1 : it.page + 1;
     }
   }
-  const logs = [...state.logs.filter((l) => l.date !== date), log].sort((a, b) => diffDays(a.date, b.date));
+  const logs = [...state.logs.filter((l) => !(l.date === date && (l.slotId === log.slotId || (!isExtra(l) && !isExtra(log))))), log].sort((a, b) => diffDays(a.date, b.date));
   return { ...state, pages, logs, maintenanceCursor: cursor, updatedAt: new Date().toISOString() };
 }
 
+/** Vrai si la séance prévue ce jour-là a son bilan (les séances ponctuelles ne comptent pas). */
 export function hasLog(state: AppState, date: string): boolean {
-  return state.logs.some((l) => l.date === date);
+  return state.logs.some((l) => l.date === date && !isExtra(l));
 }
 
 /** Simule les jours à venir en supposant chaque séance faite comme prévu. */
@@ -315,8 +387,8 @@ export function streak(state: AppState, today: string): number {
     const d = addDays(today, -i);
     if (diffDays(d, state.settings.startDate) < 0) break;
     if (!slotForDate(state, d)) continue;
-    const log = state.logs.find((l) => l.date === d);
-    if (log && log.items.some((it) => it.done !== 'non')) n++;
+    const done = state.logs.some((l) => l.date === d && l.items.some((it) => it.done !== 'non'));
+    if (done) n++;
     else if (i === 0) continue; // aujourd'hui pas encore fait : on ne casse pas la série
     else break;
   }

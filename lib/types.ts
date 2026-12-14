@@ -58,7 +58,10 @@ export type ItemResult = { page: number; role: ItemRole; done: Done; grade?: Gra
 
 export type LogEntry = {
   date: string;
+  /** Créneau de la semaine type, ou `extra-…` pour une séance ponctuelle */
   slotId: string;
+  /** Séance ponctuelle, hors semaine type */
+  extra?: { minutes: number; kind: SlotKind };
   items: ItemResult[];
   recited?: boolean;
   note?: string;
