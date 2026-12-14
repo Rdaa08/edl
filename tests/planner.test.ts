@@ -137,4 +137,12 @@ describe('pages reprises en cours de route', () => {
     expect(pages[300].status).toBe('revision');
     expect(pages[301].status).toBe('a_etudier');
   });
+  it('félicite à l\'heure du rappel si la séance est déjà faite', () => {
+    let s = rState();
+    s = { ...s, logs: [{ date: '2027-01-05', slotId: 'semaine', items: [{ page: 293, done: 'fait', role: 'etude' }] }] };
+    const due = dueNotifications(s, '2027-01-05', 20 * 60 + 5);
+    expect(due.map((d) => d.key)).toEqual(['bravo:2027-01-05']);
+    expect(due[0].payload.body).toContain('Objectif du jour accompli');
+    expect(dueNotifications(s, '2027-01-05', 23 * 60 + 40)).toEqual([]);
+  });
 });
