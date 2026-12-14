@@ -4,15 +4,15 @@ import { listSubs, removeSub } from './store';
 
 export type PushPayload = { title: string; body: string; url?: string; tag?: string };
 
-/** Envoie à tous les appareils abonnés. Renvoie le nombre d'envois réussis. */
-export async function pushAll(payload: PushPayload): Promise<number> {
+/** Envoie aux appareils des comptes donnés (tous les comptes si `userIds` est absent). Renvoie le nombre d'envois réussis. */
+export async function pushTo(userIds: string[] | undefined, payload: PushPayload): Promise<number> {
   const { publicKey, privateKey } = await getVapidKeys();
   setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:edl@example.com', publicKey, privateKey);
-  const subs = await listSubs();
+  const subs = await listSubs(userIds);
   let ok = 0;
   await Promise.all(subs.map(async (sub) => {
     try {
-      await sendNotification(sub, JSON.stringify(payload), { TTL: 3600, urgency: 'high' });
+      await sendNotification({ endpoint: sub.endpoint, keys: sub.keys }, JSON.stringify(payload), { TTL: 3600, urgency: 'high' });
       ok++;
     } catch (e) {
       const code = (e as { statusCode?: number }).statusCode;

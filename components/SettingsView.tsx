@@ -2,11 +2,15 @@
 import { useEffect, useState } from 'react';
 import { buildPages } from '@/lib/planner';
 import type { AppState } from '@/lib/types';
+import { ChangePassword } from './ChangePassword';
+import type { Me } from './session';
 import { GoalsEditor, LevelsEditor, RemindersEditor, RhythmEditor, SlotsEditor } from './editors';
 
 type Section = 'objectifs' | 'niveau' | 'semaine' | 'rythme' | 'rappels' | null;
 
-export function SettingsView({ state, update }: { state: AppState; update: (fn: (s: AppState) => AppState) => void }) {
+export function SettingsView({ state, update, user }: { state: AppState; update: (fn: (s: AppState) => AppState) => void; user: Me }) {
+  const [pwOpen, setPwOpen] = useState(false);
+  const [pwDone, setPwDone] = useState(false);
   const [open, setOpen] = useState<Section>(null);
   const [draft, setDraft] = useState<AppState>(state);
   const [doneUntil, setDoneUntil] = useState<Record<string, number>>({});
@@ -51,7 +55,15 @@ export function SettingsView({ state, update }: { state: AppState; update: (fn: 
 
       <h2>Notifications</h2>
       <Notifications />
-      <CronUrl />
+      {user.role === 'capitaine' && <CronUrl />}
+
+      <h2>Mon compte</h2>
+      <div className="card stack small">
+        <span>{user.name} · identifiant <strong>{user.username}</strong>{user.role === 'capitaine' ? ' · capitaine' : ''}</span>
+        {pwDone && <span className="chip good">Mot de passe changé</span>}
+        {!pwOpen && <button type="button" onClick={() => { setPwOpen(true); setPwDone(false); }}>Changer mon mot de passe</button>}
+      </div>
+      {pwOpen && <ChangePassword onDone={() => { setPwOpen(false); setPwDone(true); }} />}
 
       <h2>Données</h2>
       <div className="card stack">
@@ -129,7 +141,7 @@ function Notifications() {
   if (isIos && !standalone) {
     return (
       <div className="card small">
-        Sur iPhone, les rappels ne marchent que si EDL est sur l&apos;écran d&apos;accueil : dans Safari, touche le bouton Partager, puis « Sur l&apos;écran d&apos;accueil ». Ouvre ensuite EDL depuis son icône et reviens ici.
+        Sur iPhone, les rappels ne marchent que si EDL Together est sur l&apos;écran d&apos;accueil : dans Safari, touche le bouton Partager, puis « Sur l&apos;écran d&apos;accueil ». Ouvre ensuite EDL Together depuis son icône et reviens ici.
       </div>
     );
   }

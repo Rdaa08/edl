@@ -8,7 +8,7 @@ import type { AppState } from '@/lib/types';
 import { GOAL_LABEL } from './editors';
 import { GradeChip } from './Today';
 
-export function Progress({ state, today }: { state: AppState; today: string }) {
+export function Progress({ state, today, title = 'Progression' }: { state: AppState; today: string; title?: string }) {
   const fc = useMemo(() => forecast(state, today), [state, today]);
   const st = useMemo(() => streak(state, today), [state, today]);
   const weak = useMemo(() => {
@@ -21,8 +21,8 @@ export function Progress({ state, today }: { state: AppState; today: string }) {
   }, [state]);
 
   return (
-    <main>
-      <h1>Progression</h1>
+    <>
+      <h1>{title}</h1>
       <div className="card row between">
         <span>Série de séances faites</span><strong>{st}</strong>
       </div>
@@ -76,6 +76,6 @@ export function Progress({ state, today }: { state: AppState; today: string }) {
           </div>
         </>
       )}
-    </main>
+    </>
   );
 }

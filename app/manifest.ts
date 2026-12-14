@@ -2,9 +2,9 @@ import type { MetadataRoute } from 'next';
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'EDL · suivi du Coran',
-    short_name: 'EDL',
-    description: "Plan d'étude et de révision du Coran, page par page (mushaf de Médine)",
+    name: 'EDL Together',
+    short_name: 'EDL Together',
+    description: "Étude et révision du Coran en groupe, page par page (mushaf de Médine)",
     start_url: '/',
     display: 'standalone',
     background_color: '#f6f3ec',
