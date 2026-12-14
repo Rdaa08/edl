@@ -91,9 +91,12 @@ export function GoalsEditor({ goals, onChange, doneUntil, onDoneUntil }: {
             <div className="row">De <SurahSelect value={g.fromSurah} onChange={(n) => set(i, { fromSurah: n })} /></div>
             <div className="row">à <SurahSelect value={g.toSurah} onChange={(n) => set(i, { toSurah: n })} /></div>
             <p className="muted small">Pages {a} à {b}, soit {b - a + 1} pages.</p>
-            <label className="row">Échéance (facultatif)
-              <input type="date" value={g.deadline ?? ''} onChange={(e) => set(i, { deadline: e.target.value || undefined })} />
-            </label>
+            <div className="row">
+              <label className="row">Échéance (facultatif)
+                <input type="date" value={g.deadline ?? ''} onChange={(e) => set(i, { deadline: e.target.value || undefined })} />
+              </label>
+              {g.deadline && <button type="button" className="link" onClick={() => set(i, { deadline: undefined })}>Retirer</button>}
+            </div>
             {g.kind !== 'entretenir' && onDoneUntil && (
               <label className="row">Déjà repris jusqu&apos;à la page
                 <input type="number" min={0} max={b} value={doneUntil?.[g.id] ?? 0}
