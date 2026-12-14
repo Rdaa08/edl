@@ -1,19 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { AUTH_COOKIE, authConfigured, isValidToken } from './lib/auth';
+import { AUTH_COOKIE } from './lib/cookie';
 
-const PUBLIC = ['/login', '/api/login', '/api/cron', '/manifest.webmanifest', '/sw.js'];
+// Pages et routes accessibles sans être connecté. La vérification complète du compte se fait dans chaque route /api.
+const PUBLIC = ['/login', '/bienvenue', '/api/login', '/api/setup', '/api/me', '/api/cron', '/manifest.webmanifest', '/sw.js'];
 
 export async function proxy(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  // En ligne, l'app refuse de tourner sans mot de passe
-  if (!authConfigured() && process.env.NODE_ENV === 'production' && process.env.EDL_ALLOW_NO_PASSWORD !== '1') {
-    return new NextResponse(
-      "EDL n'a pas encore de mot de passe. Ajoute la variable EDL_PASSWORD dans Vercel (Settings, Environment Variables), puis redéploie.",
-      { status: 503, headers: { 'content-type': 'text/plain; charset=utf-8' } },
-    );
-  }
   if (PUBLIC.includes(pathname) || pathname.startsWith('/icons/')) return NextResponse.next();
-  if (await isValidToken(req.cookies.get(AUTH_COOKIE)?.value)) return NextResponse.next();
+  if (req.cookies.get(AUTH_COOKIE)?.value) return NextResponse.next();
   if (pathname.startsWith('/api/')) return NextResponse.json({ error: 'non connecté' }, { status: 401 });
   const url = req.nextUrl.clone();
   url.pathname = '/login';

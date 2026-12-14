@@ -1,0 +1,35 @@
+'use client';
+import { useState } from 'react';
+import { api } from './session';
+
+/** Changement de mot de passe. `first` : première connexion avec un mot de passe provisoire. */
+export function ChangePassword({ first, onDone }: { first?: boolean; onDone: () => void }) {
+  const [current, setCurrent] = useState('');
+  const [next, setNext] = useState('');
+  const [again, setAgain] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (next !== again) { setErr('Les deux mots de passe ne sont pas identiques.'); return; }
+    setBusy(true);
+    const r = await api('/api/password', { method: 'POST', body: { current, next } });
+    setBusy(false);
+    if (r.ok) onDone(); else setErr(r.data.error ?? 'Changement impossible.');
+  }
+  return (
+    <form className="card stack" onSubmit={submit}>
+      {first && (
+        <>
+          <strong>Choisis ton mot de passe</strong>
+          <p className="small muted">Le capitaine t&apos;a donné un mot de passe provisoire. Remplace-le par le tien. À savoir : le capitaine voit le détail de ta progression, et les autres membres en voient un résumé.</p>
+        </>
+      )}
+      <label>{first ? 'Mot de passe provisoire' : 'Mot de passe actuel'}<input type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} style={{ width: '100%', marginTop: 6 }} /></label>
+      <label>Nouveau mot de passe<input type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} style={{ width: '100%', marginTop: 6 }} /></label>
+      <label>Encore une fois<input type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} style={{ width: '100%', marginTop: 6 }} /></label>
+      {err && <p className="err small">{err}</p>}
+      <button className="primary block" disabled={busy || !current || next.length < 6}>Enregistrer</button>
+    </form>
+  );
+}

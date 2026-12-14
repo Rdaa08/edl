@@ -4,22 +4,21 @@ import { emptyState } from '@/lib/defaults';
 import { localNow } from '@/lib/dates';
 import type { AppState } from '@/lib/types';
 
-const LS_KEY = 'edl-state-v1';
 
 type Local = { state: AppState; version: number; dirty: boolean };
 export type SyncStatus = 'ok' | 'envoi' | 'hors-ligne' | 'erreur';
 
-function readLocal(): Local | null {
+function readLocal(key: string): Local | null {
   try {
-    const raw = localStorage.getItem(LS_KEY);
+    const raw = localStorage.getItem(key);
     return raw ? (JSON.parse(raw) as Local) : null;
   } catch {
     return null;
   }
 }
 
-function writeLocal(l: Local) {
-  try { localStorage.setItem(LS_KEY, JSON.stringify(l)); } catch {}
+function writeLocal(key: string, l: Local) {
+  try { localStorage.setItem(key, JSON.stringify(l)); } catch {}
 }
 
 export function todayLocal(state?: AppState): string {
@@ -31,7 +30,9 @@ export function todayLocal(state?: AppState): string {
  * État de l'app : copie locale (fonctionne hors ligne) + synchronisation avec le serveur.
  * En cas de conflit, la version modifiée le plus récemment gagne.
  */
-export function useAppState() {
+/** `userId` : chaque compte a sa propre copie locale sur l'appareil. */
+export function useAppState(userId: string) {
+  const lsKey = `edl-state-v1:${userId}`;
   const [local, setLocal] = useState<Local | null>(null);
   const [sync, setSync] = useState<SyncStatus>('ok');
   const localRef = useRef<Local | null>(null);
@@ -39,9 +40,9 @@ export function useAppState() {
 
   const commit = useCallback((l: Local) => {
     localRef.current = l;
-    writeLocal(l);
+    writeLocal(lsKey, l);
     setLocal(l);
-  }, []);
+  }, [lsKey]);
 
   const push = useCallback(async () => {
     const l = localRef.current;
@@ -109,7 +110,7 @@ export function useAppState() {
   }, [commit, schedulePush]);
 
   useEffect(() => {
-    const l = readLocal();
+    const l = readLocal(lsKey);
     if (l) { localRef.current = l; setLocal(l); }
     pull();
     const onOnline = () => { pull(); };
@@ -120,7 +121,7 @@ export function useAppState() {
       window.removeEventListener('online', onOnline);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [pull]);
+  }, [pull, lsKey]);
 
   const update = useCallback((fn: (s: AppState) => AppState) => {
     const cur = localRef.current;

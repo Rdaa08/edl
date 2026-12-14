@@ -199,3 +199,32 @@ details.note[open] > * + * { margin-top: 10px; }
 .card input[type=number] { width: 130px; }
 .chips .g.opt { flex: 1 1 45%; }
 .g .rec { font-weight: 400; opacity: .85; font-size: 13px; }
+
+/* ---------- EDL Together : groupe ---------- */
+.brand { font-size: 26px; font-weight: 800; margin: 18px 0 4px; letter-spacing: -.01em; }
+.brand-mark { color: var(--accent); }
+.tiny { font-size: 12px; }
+.ink { color: var(--ink); }
+.mono { font-family: ui-monospace, Menlo, monospace; letter-spacing: .03em; }
+.card.member { padding: 12px 14px; }
+.card.clickable { cursor: pointer; }
+.card.clickable:active { background: var(--accent-soft); }
+.feed { padding: 4px 14px; }
+.feed-item { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
+.feed-item:first-child { border-top: none; }
+.feed-ico { font-size: 18px; line-height: 1.3; }
+button.danger { color: var(--weak); border-color: var(--weak); background: transparent; }
+nav.tabs button { padding: 6px 4px; font-size: 11px; }
+.table-wrap { overflow-x: auto; margin: 12px 0; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+table.bilan { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.bilan th, table.bilan td { padding: 9px 10px; text-align: left; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.bilan th { font-size: 12px; color: var(--muted); font-weight: 600; }
+table.bilan tr:last-child td { border-bottom: none; }
+table.bilan tr.warn td { background: #fbeee9; }
+@media (prefers-color-scheme: dark) { table.bilan tr.warn td { background: #3a2420; } }
+.grades-cell .chip { min-width: 26px; text-align: center; padding: 1px 6px; }
+main.present { max-width: none; position: fixed; inset: 0; z-index: 50; background: var(--bg); overflow: auto; padding: 28px 36px; }
+main.present h1 { font-size: 34px; }
+main.present table.bilan { font-size: 22px; }
+main.present table.bilan th { font-size: 16px; }
+main.present table.bilan th, main.present table.bilan td { padding: 14px 16px; }

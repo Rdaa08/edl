@@ -2,9 +2,9 @@ import type { Metadata, Viewport } from 'next';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'EDL',
+  title: 'EDL Together',
   description: "Plan d'étude et de révision du Coran",
-  appleWebApp: { capable: true, title: 'EDL', statusBarStyle: 'default' },
+  appleWebApp: { capable: true, title: 'EDL Together', statusBarStyle: 'default' },
   icons: { apple: '/icons/icon-180.png', icon: '/icons/icon-192.png' },
 };
 
