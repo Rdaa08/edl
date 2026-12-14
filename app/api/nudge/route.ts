@@ -12,11 +12,11 @@ export async function POST(req: Request) {
   if (!message) return NextResponse.json({ error: 'Écris un message.' }, { status: 400 });
   if (b.to === 'all') {
     await addEvent({ key: `message:${Date.now()}`, userId: g.user.id, kind: 'message', text: message });
-    const sent = await pushTo(undefined, { title: `EDL Together · ${g.user.name}`, body: message, url: '/?vue=groupe', tag: 'groupe' });
+    const sent = await pushTo(undefined, { title: `EDL · ${g.user.name}`, body: message, url: '/?vue=groupe', tag: 'groupe' });
     return NextResponse.json({ sent });
   }
   const target = b.to ? await getUser(b.to) : null;
   if (!target) return NextResponse.json({ error: 'membre introuvable' }, { status: 404 });
-  const sent = await pushTo([target.id], { title: `EDL Together · ${g.user.name}`, body: message, url: '/', tag: 'relance' });
+  const sent = await pushTo([target.id], { title: `EDL · ${g.user.name}`, body: message, url: '/', tag: 'relance' });
   return NextResponse.json({ sent });
 }

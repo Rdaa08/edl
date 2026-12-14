@@ -141,7 +141,7 @@ function Notifications() {
   if (isIos && !standalone) {
     return (
       <div className="card small">
-        Sur iPhone, les rappels ne marchent que si EDL Together est sur l&apos;écran d&apos;accueil : dans Safari, touche le bouton Partager, puis « Sur l&apos;écran d&apos;accueil ». Ouvre ensuite EDL Together depuis son icône et reviens ici.
+        Sur iPhone, les rappels ne marchent que si EDL est sur l&apos;écran d&apos;accueil : dans Safari, touche le bouton Partager, puis « Sur l&apos;écran d&apos;accueil ». Ouvre ensuite EDL depuis son icône et reviens ici.
       </div>
     );
   }

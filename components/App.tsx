@@ -26,7 +26,7 @@ export function App() {
   if (me.user.mustChange) {
     return (
       <main>
-        <div className="brand"><span className="brand-mark">☾</span> EDL Together</div>
+        <div className="brand"><span className="brand-mark">☾</span> EDL</div>
         <p>Bienvenue {me.user.name} !</p>
         <ChangePassword first onDone={reload} />
       </main>

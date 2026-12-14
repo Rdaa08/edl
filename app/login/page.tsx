@@ -26,7 +26,7 @@ export default function Login() {
   }
   return (
     <main>
-      <div className="brand"><span className="brand-mark">☾</span> EDL Together</div>
+      <div className="brand"><span className="brand-mark">☾</span> EDL</div>
       <p className="muted">Étude et révision du Coran, ensemble.</p>
       <form className="card stack" onSubmit={submit}>
         <label>Identifiant

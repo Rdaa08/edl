@@ -1,4 +1,4 @@
-// Comptes et sessions d'EDL Together (côté serveur uniquement).
+// Comptes et sessions d'EDL (côté serveur uniquement).
 import { createHmac, randomBytes, scrypt as scryptCb, timingSafeEqual as tse } from 'node:crypto';
 import { promisify } from 'node:util';
 import { cookies } from 'next/headers';
