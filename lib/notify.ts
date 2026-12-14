@@ -1,5 +1,5 @@
 import { addDays, formatDuration, timeToMinutes, weekday } from './dates';
-import { hasLog, planForDate } from './planner';
+import { hasLog, isExtra, planForDate, streak } from './planner';
 import { pagesShort, pagesWithSurahs } from './refs';
 import type { AppState } from './types';
 import type { PushPayload } from './push';
@@ -31,6 +31,9 @@ export function dueNotifications(state: AppState, date: string, minutes: number)
       if (inWindow(st.bilanTime)) {
         out.push({ key: `bilan:${day}`, payload: { title: 'EDL Together · bilan', body: 'Tu as fait ta séance ? Note-la en 1 minute.', url: '/?bilan=1', tag: 'bilan' } });
       }
+    } else if (plan.slot && inWindow(st.reminderTime) && doneOn(state, day)) {
+      // Séance déjà validée avant l'heure du rappel : on félicite à la place.
+      out.push({ key: `bravo:${day}`, payload: { title: 'EDL Together · bravo !', body: bravoText(streak(state, day)), url: '/', tag: 'rappel' } });
     }
     // Dimanche : choisir le jour des créneaux flottants de la semaine qui commence demain
     if (weekday(day) === 0 && inWindow(st.reminderTime) && state.slots.some((s) => s.floating)) {
@@ -41,6 +44,16 @@ export function dueNotifications(state: AppState, date: string, minutes: number)
     }
   }
   return out;
+}
+
+/** La séance prévue du jour est notée avec au moins une page travaillée. */
+function doneOn(state: AppState, day: string): boolean {
+  return state.logs.some((l) => l.date === day && !isExtra(l) && l.items.some((it) => it.done !== 'non'));
+}
+
+function bravoText(n: number): string {
+  const serie = n >= 2 ? ` Ça fait ${n} séances d'affilée, continue comme ça !` : ' Continue comme ça !';
+  return `Objectif du jour accompli, ta séance est faite.${serie}`;
 }
 
 function reminderText(plan: ReturnType<typeof planForDate>): string {
