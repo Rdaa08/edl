@@ -200,7 +200,7 @@ details.note[open] > * + * { margin-top: 10px; }
 .chips .g.opt { flex: 1 1 45%; }
 .g .rec { font-weight: 400; opacity: .85; font-size: 13px; }
 
-/* ---------- EDL Together : groupe ---------- */
+/* ---------- EDL : groupe ---------- */
 .brand { font-size: 26px; font-weight: 800; margin: 18px 0 4px; letter-spacing: -.01em; }
 .brand-mark { color: var(--accent); }
 .tiny { font-size: 12px; }

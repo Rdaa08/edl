@@ -26,7 +26,7 @@ export default function Bienvenue() {
   );
   return (
     <main>
-      <div className="brand"><span className="brand-mark">☾</span> EDL Together</div>
+      <div className="brand"><span className="brand-mark">☾</span> EDL</div>
       <p className="muted">Bienvenue ! Crée ton groupe. Tu en seras le capitaine : tu ajouteras ensuite les comptes de tes amis.</p>
       <form className="card stack" onSubmit={submit}>
         {field('code', "Code d'installation", { type: 'password', autoComplete: 'off' })}

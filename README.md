@@ -1,6 +1,6 @@
-# EDL Together : étude et révision du Coran, en groupe
+# EDL : étude et révision du Coran, en groupe
 
-EDL Together est une web app qui te dit chaque jour quoi étudier et quoi réviser dans le Coran, page par page (mushaf de Médine, 604 pages). Elle part de ton niveau, de tes objectifs et du temps que tu as, puis elle s'adapte à tes bilans : une page mal maîtrisée revient le lendemain, et une séance ratée ne double pas le travail du jour suivant.
+EDL est une web app qui te dit chaque jour quoi étudier et quoi réviser dans le Coran, page par page (mushaf de Médine, 604 pages). Elle part de ton niveau, de tes objectifs et du temps que tu as, puis elle s'adapte à tes bilans : une page mal maîtrisée revient le lendemain, et une séance ratée ne double pas le travail du jour suivant.
 
 - S'installe sur iPhone, Android et ordinateur (ajout à l'écran d'accueil), et marche hors ligne.
 - Mêmes données sur tous tes appareils.
@@ -11,7 +11,7 @@ EDL Together est une web app qui te dit chaque jour quoi étudier et quoi révis
 
 Une installation sert un groupe. Pour un autre groupe, son capitaine installe sa propre copie (voir plus bas) : c'est gratuit.
 
-## Installer EDL Together (environ 10 minutes, sans coder)
+## Installer EDL (environ 10 minutes, sans coder)
 
 C'est le capitaine du groupe qui installe l'app. Les membres reçoivent ensuite leurs identifiants.
 
@@ -55,7 +55,7 @@ Si tu utilisais déjà la version à une personne d'EDL, tes données et tes app
 
 1. Ouvre l'adresse dans **Safari**.
 2. Touche le bouton **Partager**, puis **Sur l'écran d'accueil**.
-3. Ouvre EDL Together depuis sa nouvelle icône et connecte-toi.
+3. Ouvre EDL depuis sa nouvelle icône et connecte-toi.
 4. Va dans **Réglages → Activer les rappels sur cet appareil**, accepte, puis touche **Tester**.
 
 Sur iPhone, les notifications ne marchent que depuis l'icône de l'écran d'accueil (iOS 16.4 ou plus récent). Sur Android et sur ordinateur, il suffit d'activer les rappels dans Réglages.

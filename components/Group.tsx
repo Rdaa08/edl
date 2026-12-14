@@ -40,7 +40,7 @@ export function Group({ me, group: initialGroup, openBilan }: { me: Me; group: G
     <main>
       <div className="hero">
         <div>
-          <p className="hero-label">EDL Together</p>
+          <p className="hero-label">EDL</p>
           <h1>{group.name}</h1>
           <p className="hero-sub">{data ? `${data.members.length} membre${data.members.length > 1 ? 's' : ''}` : '…'} · bilan le {jourNom(group.bilanDay).toLowerCase()}</p>
         </div>
@@ -241,7 +241,7 @@ function NudgeForm({ to, title, initial = '', placeholder, onSent }: { to: strin
 
 function Credentials({ c }: { c: { username: string; password: string } }) {
   const [copied, setCopied] = useState(false);
-  const text = `Ton compte EDL Together\nAdresse : ${typeof window !== 'undefined' ? window.location.origin : ''}\nIdentifiant : ${c.username}\nMot de passe provisoire : ${c.password}\nTu choisiras ton mot de passe à la première connexion.`;
+  const text = `Ton compte EDL\nAdresse : ${typeof window !== 'undefined' ? window.location.origin : ''}\nIdentifiant : ${c.username}\nMot de passe provisoire : ${c.password}\nTu choisiras ton mot de passe à la première connexion.`;
   return (
     <div className="banner stack small">
       <span>Identifiant : <strong>{c.username}</strong></span>

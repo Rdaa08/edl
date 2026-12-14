@@ -37,7 +37,7 @@ export async function GET(req: Request) {
     // Nouvelles du groupe, envoyées à tout le monde
     for (const ev of detectEvents(state, u.id, u.name, studyDate, minutes)) {
       if (!(await addEvent({ key: ev.key, userId: u.id, kind: ev.kind, text: ev.text }))) continue;
-      await pushTo(undefined, { title: ev.kind === 'alerte' ? 'EDL Together · on pense à lui' : 'EDL Together · bonne nouvelle', body: ev.text, url: '/?vue=groupe', tag: ev.key });
+      await pushTo(undefined, { title: ev.kind === 'alerte' ? 'EDL · on pense à lui' : 'EDL · bonne nouvelle', body: ev.text, url: '/?vue=groupe', tag: ev.key });
       sent.push(ev.key);
     }
 
@@ -47,7 +47,7 @@ export async function GET(req: Request) {
       const key = `sent:${u.id}:bilan-groupe:${date}`;
       if (since >= 0 && since < 60 && !(await getMeta(key))) {
         await setMeta(key, new Date().toISOString());
-        await pushTo([u.id], { title: 'EDL Together · bilan du groupe', body: 'Le tableau de la semaine est prêt.', url: '/?vue=bilan', tag: 'bilan-groupe' });
+        await pushTo([u.id], { title: 'EDL · bilan du groupe', body: 'Le tableau de la semaine est prêt.', url: '/?vue=bilan', tag: 'bilan-groupe' });
         sent.push(key);
       }
     }

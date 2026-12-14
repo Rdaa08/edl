@@ -26,20 +26,20 @@ export function dueNotifications(state: AppState, date: string, minutes: number)
     const plan = planForDate(state, day);
     if (plan.slot && !hasLog(state, day)) {
       if (inWindow(st.reminderTime)) {
-        out.push({ key: `rappel:${day}`, payload: { title: 'EDL Together · séance du jour', body: reminderText(plan), url: '/', tag: 'rappel' } });
+        out.push({ key: `rappel:${day}`, payload: { title: 'EDL · séance du jour', body: reminderText(plan), url: '/', tag: 'rappel' } });
       }
       if (inWindow(st.bilanTime)) {
-        out.push({ key: `bilan:${day}`, payload: { title: 'EDL Together · bilan', body: 'Tu as fait ta séance ? Note-la en 1 minute.', url: '/?bilan=1', tag: 'bilan' } });
+        out.push({ key: `bilan:${day}`, payload: { title: 'EDL · bilan', body: 'Tu as fait ta séance ? Note-la en 1 minute.', url: '/?bilan=1', tag: 'bilan' } });
       }
     } else if (plan.slot && inWindow(st.reminderTime) && doneOn(state, day)) {
       // Séance déjà validée avant l'heure du rappel : on félicite à la place.
-      out.push({ key: `bravo:${day}`, payload: { title: 'EDL Together · bravo !', body: bravoText(streak(state, day)), url: '/', tag: 'rappel' } });
+      out.push({ key: `bravo:${day}`, payload: { title: 'EDL · bravo !', body: bravoText(streak(state, day)), url: '/', tag: 'rappel' } });
     }
     // Dimanche : choisir le jour des créneaux flottants de la semaine qui commence demain
     if (weekday(day) === 0 && inWindow(st.reminderTime) && state.slots.some((s) => s.floating)) {
       const nextMonday = addDays(day, 1);
       if (!state.floatingChoice[nextMonday]) {
-        out.push({ key: `flottant:${day}`, payload: { title: 'EDL Together · ta semaine', body: 'Quel jour pour ta séance longue cette semaine ?', url: '/?vue=semaine', tag: 'semaine' } });
+        out.push({ key: `flottant:${day}`, payload: { title: 'EDL · ta semaine', body: 'Quel jour pour ta séance longue cette semaine ?', url: '/?vue=semaine', tag: 'semaine' } });
       }
     }
   }
