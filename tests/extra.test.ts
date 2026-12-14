@@ -23,28 +23,39 @@ const studied = (s: AppState) => applyBilan(s, { date: '2027-01-04', slotId: 'jo
 describe('séance ponctuelle', () => {
   it('rien en retard et 1 h : conseille d’avancer sur les nouvelles pages', () => {
     const p = planExtra(rState(), '2027-01-05', 60);
-    expect(p.suggested).toBe('etude');
+    expect(p.suggested).toEqual({ goalId: 'g1', kind: 'etude' });
     expect(p.items).toEqual([{ page: 293, role: 'etude' }]);
   });
-  it('rien en retard et 30 min : avance sur les révisions des prochains jours puis entretien', () => {
+  it('propose un choix par objectif', () => {
+    const p = planExtra(rState(), '2027-01-05', 30);
+    expect(p.options.map((o) => o.label)).toEqual(['Étudier S18 à S28', 'Réviser S18 à S28', 'Entretenir S49 à S114']);
+  });
+  it('rien en retard et 30 min après l’étude du matin : entretien S49 à S114, pas S18', () => {
     const s = applyBilan(studied(rState()), { date: '2027-01-05', slotId: 'semaine', items: [
       { page: 293, role: 'recent', done: 'fait', grade: 'bien' },
       { page: 294, role: 'recent', done: 'fait', grade: 'bien' },
     ] });
     const p = planExtra(s, '2027-01-06', 30);
-    expect(p.suggested).toBe('revision');
-    expect(p.items.slice(0, 2)).toEqual([{ page: 293, role: 'recent' }, { page: 294, role: 'recent' }]);
+    expect(p.suggested).toEqual({ goalId: 'g2', kind: 'revision' });
     expect(p.items).toHaveLength(6);
-    expect(p.items[2].role).toBe('entretien');
+    expect(p.items.every((it) => it.role === 'entretien' && it.page >= 515)).toBe(true);
+  });
+  it('on peut choisir de réviser la partie en consolidation : avance sur les prochains jours', () => {
+    const s = applyBilan(studied(rState()), { date: '2027-01-05', slotId: 'semaine', items: [
+      { page: 293, role: 'recent', done: 'fait', grade: 'bien' },
+      { page: 294, role: 'recent', done: 'fait', grade: 'bien' },
+    ] });
+    const p = planExtra(s, '2027-01-06', 30, { goalId: 'g1', kind: 'revision' });
+    expect(p.items).toEqual([{ page: 293, role: 'recent' }, { page: 294, role: 'recent' }]);
   });
   it('révisions dues : les rattraper d’abord, même avec beaucoup de temps', () => {
     const p = planExtra(studied(rState()), '2027-01-05', 120);
-    expect(p.suggested).toBe('revision');
+    expect(p.suggested).toEqual({ goalId: 'g1', kind: 'revision' });
     expect(p.items[0]).toEqual({ page: 293, role: 'recent' });
   });
   it('on peut choisir l’étude contre le conseil', () => {
-    const p = planExtra(studied(rState()), '2027-01-05', 120, 'etude');
-    expect(p.kind).toBe('etude');
+    const p = planExtra(studied(rState()), '2027-01-05', 120, { goalId: 'g1', kind: 'etude' });
+    expect(p.choice).toEqual({ goalId: 'g1', kind: 'etude' });
     expect(p.items[0]).toEqual({ page: 295, role: 'etude' });
   });
   it('ne remplace pas le bilan de la séance prévue et allège la séance du jour', () => {

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { addDays, cap, diffDays, formatDuration, formatLong, formatShort } from '@/lib/dates';
-import { applyBilan, hasLog, isExtra, planExtra, planForDate, roleForPage, studyQueue, type DayPlan, type ExtraKind } from '@/lib/planner';
+import { applyBilan, hasLog, isExtra, planExtra, planForDate, roleForPage, studyQueue, type DayPlan, type ExtraChoice } from '@/lib/planner';
 import { ROLE_LABEL, pageSegments, segmentText } from '@/lib/refs';
 import { newId } from '@/lib/defaults';
 import type { AppState, Grade, ItemResult, ItemRole, LogEntry, PlanItem } from '@/lib/types';
@@ -304,17 +304,17 @@ const MINUTES = [15, 30, 45, 60, 90, 120];
 function ExtraSession({ state, today, update, close }: { state: AppState; today: string; update: Update; close: () => void }) {
   const [date, setDate] = useState(today);
   const [minutes, setMinutes] = useState<number | null>(null);
-  const [kind, setKind] = useState<ExtraKind | undefined>(undefined);
+  const [choice, setChoice] = useState<ExtraChoice | undefined>(undefined);
   const [d, setD] = useState<Draft | null>(null);
   const [addPage, setAddPage] = useState('');
   const [addErr, setAddErr] = useState('');
 
-  const plan = useMemo(() => (minutes ? planExtra(state, date, minutes, kind) : null), [state, date, minutes, kind]);
+  const plan = useMemo(() => (minutes ? planExtra(state, date, minutes, choice) : null), [state, date, minutes, choice]);
   // Nouvelle proposition quand le temps, le type ou le jour change (pas à chaque synchronisation)
   useEffect(() => {
-    setD(minutes ? toDraft(planExtra(state, date, minutes, kind).items) : null);
+    setD(minutes ? toDraft(planExtra(state, date, minutes, choice).items) : null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [minutes, kind, date]);
+  }, [minutes, choice?.goalId, choice?.kind, date]);
 
   const add = () => {
     const page = Number(addPage);
@@ -330,7 +330,7 @@ function ExtraSession({ state, today, update, close }: { state: AppState; today:
   const save = () => {
     if (!d || !plan) return;
     update((s) => applyBilan(s, {
-      date, slotId: `extra-${newId()}`, extra: { minutes: minutes!, kind: plan.kind },
+      date, slotId: `extra-${newId()}`, extra: { minutes: minutes!, kind: plan.choice.kind, goalId: plan.choice.goalId },
       items: d.items, recited: d.recited, note: d.note.trim() || undefined,
     }));
     close();
@@ -342,14 +342,14 @@ function ExtraSession({ state, today, update, close }: { state: AppState; today:
       <div className="hero">
         <div>
           <p className="hero-label">Séance en plus</p>
-          <h1>{minutes ? `${formatDuration(minutes)} de ${plan?.kind === 'etude' ? 'étude' : 'révision'}` : 'Combien de temps as-tu ?'}</h1>
+          <h1>{minutes ? `${formatDuration(minutes)} de ${plan?.choice.kind === 'etude' ? 'étude' : 'révision'}` : 'Combien de temps as-tu ?'}</h1>
           <p className="hero-sub">{date === today ? "Aujourd'hui" : cap(formatLong(date))}</p>
         </div>
       </div>
 
       <div className="chips" role="group" aria-label="Temps disponible">
         {MINUTES.map((m) => (
-          <button key={m} type="button" className={`g${minutes === m ? ' on-accent' : ''}`} onClick={() => { setMinutes(m); setKind(undefined); }}>{formatDuration(m)}</button>
+          <button key={m} type="button" className={`g${minutes === m ? ' on-accent' : ''}`} onClick={() => { setMinutes(m); setChoice(undefined); }}>{formatDuration(m)}</button>
         ))}
       </div>
       <div className="row small muted" style={{ marginTop: 8 }}>
@@ -359,16 +359,24 @@ function ExtraSession({ state, today, update, close }: { state: AppState; today:
 
       {plan && d && (
         <>
-          <div className="banner small">
-            <strong>Conseil :</strong> {plan.reason}
-            <div className="row" style={{ marginTop: 8 }}>
-              <Seg value={plan.kind} options={[['revision', plan.suggested === 'revision' ? 'Révision (conseillé)' : 'Révision'], ['etude', plan.suggested === 'etude' ? 'Étude (conseillé)' : 'Étude']]} onChange={(v) => setKind(v)} />
-            </div>
+          <h3>Sur quoi travailler ?</h3>
+          <div className="chips" role="group" aria-label="Objectif">
+            {plan.options.map((o) => {
+              const on = o.goalId === plan.choice.goalId && o.kind === plan.choice.kind;
+              const rec = o.goalId === plan.suggested.goalId && o.kind === plan.suggested.kind;
+              return (
+                <button key={o.goalId + o.kind} type="button" className={`g opt${on ? ' on-accent' : ''}`} aria-pressed={on}
+                  onClick={() => setChoice({ goalId: o.goalId, kind: o.kind })}>
+                  {o.label}{rec && <span className="rec"> · conseillé</span>}
+                </button>
+              );
+            })}
           </div>
-          {plan.kind === 'etude' && minutes! < 60 / state.settings.studyPagesPerHour && plan.items.length > 0 && (
+          <p className="small muted"><strong>Conseil :</strong> {plan.reason}</p>
+          {plan.choice.kind === 'etude' && minutes! < 60 / state.settings.studyPagesPerHour && plan.items.length > 0 && (
             <p className="small muted">À ton rythme, une page prend plus de {formatDuration(minutes!)} : commence-la et touche « En partie » si tu ne la finis pas.</p>
           )}
-          {plan.items.length === 0 && <p className="muted small">Rien à proposer de ce côté. Essaie l&apos;autre type, ou ajoute une page à la main.</p>}
+          {plan.items.length === 0 && <p className="muted small">Rien à proposer dans cet objectif pour le moment. Choisis-en un autre, ou ajoute une page à la main.</p>}
 
           <SessionItems d={d} setD={(fn) => setD((c) => fn(c ?? toDraft([])))} onSave={save} removable requireDone extraAction={(
             <div className="card stack">

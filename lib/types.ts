@@ -61,7 +61,7 @@ export type LogEntry = {
   /** Créneau de la semaine type, ou `extra-…` pour une séance ponctuelle */
   slotId: string;
   /** Séance ponctuelle, hors semaine type */
-  extra?: { minutes: number; kind: SlotKind };
+  extra?: { minutes: number; kind: SlotKind; goalId?: string };
   items: ItemResult[];
   recited?: boolean;
   note?: string;
