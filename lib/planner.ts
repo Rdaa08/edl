@@ -146,16 +146,18 @@ export type DayPlan = {
 };
 
 /** Pages d'étude pour une séance de `minutes` minutes. */
-function studyItems(state: AppState, date: string, minutes: number): PlanItem[] {
+function studyItems(state: AppState, date: string, minutes: number, range?: [number, number]): PlanItem[] {
   const items: PlanItem[] = [];
   let budget = studyBudget(state.settings, minutes);
+  const inRange = (p: number) => !range || (p >= range[0] && p <= range[1]);
   const re = pageToRestudy(state, date);
-  if (re) {
+  if (re && inRange(re)) {
     items.push({ page: re, role: 'etude' });
     budget -= 1;
   }
   for (const p of studyQueue(state)) {
     if (budget <= 0) break;
+    if (!inRange(p)) continue;
     items.push({ page: p, role: 'etude' });
     budget -= studyCost(state.pages[p]);
   }
@@ -191,56 +193,116 @@ export function planForDate(state: AppState, date: string): DayPlan {
 
 export type ExtraKind = 'etude' | 'revision';
 
+/** Une façon d'utiliser une séance en plus : étudier ou réviser dans un objectif donné. */
+export type ExtraChoice = { goalId: string; kind: ExtraKind };
+
+export type ExtraOption = ExtraChoice & { label: string };
+
 export type ExtraPlan = {
-  kind: ExtraKind;
-  /** Type conseillé par l'app pour ce temps disponible */
-  suggested: ExtraKind;
+  /** Choix retenu (celui de l'utilisateur, sinon le conseil) */
+  choice: ExtraChoice;
+  /** Choix conseillé par l'app pour ce temps disponible */
+  suggested: ExtraChoice;
   /** Pourquoi ce conseil, en une phrase */
   reason: string;
+  options: ExtraOption[];
   items: PlanItem[];
 };
 
+const GOAL_VERB: Record<Goal['kind'], string> = { consolider: 'Consolider', memoriser: 'Mémoriser', entretenir: 'Entretenir' };
+
+export function goalLabel(goal: Goal): string {
+  const a = Math.min(goal.fromSurah, goal.toSurah);
+  const b = Math.max(goal.fromSurah, goal.toSurah);
+  return a === b ? `S${a}` : `S${a} à S${b}`;
+}
+
 /** Nombre de jours d'avance pris sur les révisions quand rien n'est en retard. */
 const AHEAD_DAYS = 3;
+/** En dessous de cette durée, une séance en plus ne propose pas de nouvelle page par défaut. */
+const MIN_STUDY_MINUTES = 45;
 
-/**
- * Séance ponctuelle : l'utilisateur a `minutes` minutes en plus, l'app propose quoi faire pour avancer.
- * Révisions en retard d'abord ; sinon nouvelles pages si le temps le permet ; sinon révisions des jours suivants et entretien.
- */
-export function planExtra(state: AppState, date: string, minutes: number, kind?: ExtraKind): ExtraPlan {
-  const due = dueReviews(state, date);
-  const queue = studyQueue(state);
-  let suggested: ExtraKind;
-  let reason: string;
-  if (due.length > 0) {
-    suggested = 'revision';
-    reason = `${due.length} page${due.length > 1 ? 's' : ''} de révision ${due.length > 1 ? 'sont dues' : 'est due'} : les rattraper d'abord allège tes prochaines séances.`;
-  } else if (queue.length > 0 && minutes >= 45) {
-    suggested = 'etude';
-    reason = 'Rien en retard : tu avances sur les nouvelles pages de ton objectif.';
-  } else if (queue.length > 0) {
-    suggested = 'revision';
-    reason = "Rien en retard et peu de temps : tu prends de l'avance sur les révisions des prochains jours.";
-  } else {
-    suggested = 'revision';
-    reason = 'Plus de nouvelle page à étudier : tu entretiens ce qui est acquis.';
-  }
-  const k = kind ?? suggested;
-  if (k === 'etude') {
-    const items = queue.length ? studyItems(state, date, minutes) : [];
-    return { kind: k, suggested, reason, items };
-  }
+function inGoal(goal: Goal, page: number): boolean {
+  const [a, b] = goalPages(goal);
+  return page >= a && page <= b;
+}
+
+/** Jours depuis la dernière fois qu'une page d'entretien de l'objectif a été revue (la plus ancienne). */
+function maintenanceAge(state: AppState, goal: Goal, date: string): number {
+  const next = maintenanceQueue(state).find((p) => inGoal(goal, p));
+  if (!next) return -1;
+  const seen = state.pages[next].lastSeen;
+  return seen ? diffDays(date, seen) : 9999;
+}
+
+function extraItems(state: AppState, date: string, minutes: number, goal: Goal, kind: ExtraKind): PlanItem[] {
+  if (kind === 'etude') return studyItems(state, date, minutes, goalPages(goal));
   const cap = reviewCapacity(state.settings, minutes);
+  const due = dueReviews(state, date).filter((p) => inGoal(goal, p));
   const soon: number[] = [];
   for (let p = 1; p <= PAGE_COUNT; p++) {
     const s = state.pages[p];
-    if (s?.status === 'revision' && s.due && diffDays(s.due, date) > 0 && diffDays(s.due, date) <= AHEAD_DAYS) soon.push(p);
+    if (inGoal(goal, p) && s?.status === 'revision' && s.due && diffDays(s.due, date) > 0 && diffDays(s.due, date) <= AHEAD_DAYS) soon.push(p);
   }
   soon.sort((a, b) => diffDays(state.pages[a].due!, state.pages[b].due!) || a - b);
-  const items: PlanItem[] = [...due, ...soon].slice(0, cap).map((page) => ({ page, role: 'recent' as const }));
-  const left = cap - items.length;
-  if (left > 0) maintenanceQueue(state).slice(0, left).forEach((page) => items.push({ page, role: 'entretien' }));
-  return { kind: k, suggested, reason, items };
+  const maintenance = maintenanceQueue(state).filter((p) => inGoal(goal, p));
+  // Pour un objectif d'entretien, le tour d'entretien passe avant l'avance sur les révisions
+  const order = goal.kind === 'entretenir'
+    ? [...due.map((p) => ['recent', p] as const), ...maintenance.map((p) => ['entretien', p] as const), ...soon.map((p) => ['recent', p] as const)]
+    : [...due.map((p) => ['recent', p] as const), ...soon.map((p) => ['recent', p] as const), ...maintenance.map((p) => ['entretien', p] as const)];
+  return order.slice(0, cap).map(([role, page]) => ({ page, role }));
+}
+
+/**
+ * Séance ponctuelle : l'utilisateur a `minutes` minutes en plus et choisit (ou non) l'objectif à travailler.
+ * Sans choix, l'app prend l'objectif le plus en retard : révisions dues d'abord, puis nouvelles pages
+ * s'il y a assez de temps, puis l'entretien resté le plus longtemps sans être revu.
+ */
+export function planExtra(state: AppState, date: string, minutes: number, choice?: ExtraChoice): ExtraPlan {
+  const options: ExtraOption[] = [];
+  for (const g of state.goals) {
+    const [a, b] = goalPages(g);
+    const toStudy = g.kind !== 'entretenir' && studyQueue(state).some((p) => p >= a && p <= b);
+    if (toStudy) options.push({ goalId: g.id, kind: 'etude', label: `Étudier ${goalLabel(g)}` });
+    options.push({ goalId: g.id, kind: 'revision', label: `${g.kind === 'entretenir' ? GOAL_VERB.entretenir : 'Réviser'} ${goalLabel(g)}` });
+  }
+
+  const due = dueReviews(state, date);
+  const byDue = state.goals
+    .map((g) => ({ g, n: due.filter((p) => inGoal(g, p)).length }))
+    .filter((x) => x.n > 0)
+    .sort((x, y) => y.n - x.n);
+  const studyOpt = options.find((o) => o.kind === 'etude');
+  const maint = state.goals
+    .map((g) => ({ g, age: maintenanceAge(state, g, date) }))
+    .filter((x) => x.age >= 0)
+    .sort((x, y) => y.age - x.age);
+
+  let suggested: ExtraChoice;
+  let reason: string;
+  if (byDue.length) {
+    const { g, n } = byDue[0];
+    suggested = { goalId: g.id, kind: 'revision' };
+    reason = `${n} page${n > 1 ? 's' : ''} de ${goalLabel(g)} ${n > 1 ? 'sont dues' : 'est due'} : les rattraper d'abord allège tes prochaines séances.`;
+  } else if (studyOpt && minutes >= MIN_STUDY_MINUTES) {
+    suggested = { goalId: studyOpt.goalId, kind: 'etude' };
+    reason = 'Rien en retard : tu avances sur les nouvelles pages de ton objectif.';
+  } else if (maint.length) {
+    const { g, age } = maint[0];
+    suggested = { goalId: g.id, kind: 'revision' };
+    reason = age >= 9999
+      ? `Rien en retard : tu fais avancer le tour d'entretien de ${goalLabel(g)}.`
+      : `Rien en retard : la page d'entretien la plus ancienne de ${goalLabel(g)} n'a pas été revue depuis ${age} jour${age > 1 ? 's' : ''}.`;
+  } else if (options.length) {
+    suggested = { goalId: options[options.length - 1].goalId, kind: 'revision' };
+    reason = "Rien en retard : tu prends de l'avance sur les révisions des prochains jours.";
+  } else {
+    return { choice: { goalId: '', kind: 'revision' }, suggested: { goalId: '', kind: 'revision' }, reason: 'Ajoute un objectif dans les réglages.', options, items: [] };
+  }
+
+  const chosen = choice && options.some((o) => o.goalId === choice.goalId && o.kind === choice.kind) ? choice : suggested;
+  const goal = state.goals.find((g) => g.id === chosen.goalId)!;
+  return { choice: chosen, suggested, reason, options, items: extraItems(state, date, minutes, goal, chosen.kind) };
 }
 
 /** Rôle d'une page ajoutée à la main dans une séance ponctuelle (null si elle est hors objectifs). */

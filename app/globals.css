@@ -197,3 +197,5 @@ details.note[open] > * + * { margin-top: 10px; }
 .savebar-in .allgood { padding: 12px 14px; color: var(--good); font-weight: 600; }
 .savebar-space { height: 70px; }
 .card input[type=number] { width: 130px; }
+.chips .g.opt { flex: 1 1 45%; }
+.g .rec { font-weight: 400; opacity: .85; font-size: 13px; }
