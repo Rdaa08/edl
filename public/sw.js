@@ -1,5 +1,5 @@
 // Service worker d'EDL Together : fonctionnement hors ligne et notifications.
-const CACHE = 'edl-v2';
+const CACHE = 'edl-v3';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/'])).catch(() => {}));

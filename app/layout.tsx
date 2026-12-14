@@ -5,7 +5,7 @@ export const metadata: Metadata = {
   title: 'EDL Together',
   description: "Plan d'étude et de révision du Coran",
   appleWebApp: { capable: true, title: 'EDL Together', statusBarStyle: 'default' },
-  icons: { apple: '/icons/icon-180.png', icon: '/icons/icon-192.png' },
+  icons: { apple: '/icons/icon-180.png', icon: [{ url: '/icons/icon.svg', type: 'image/svg+xml' }, { url: '/icons/icon-192.png' }] },
 };
 
 export const viewport: Viewport = {
