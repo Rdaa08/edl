@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { addDays, cap, diffDays, formatDuration, formatLong, formatShort } from '@/lib/dates';
-import { applyBilan, hasLog, isExtra, planExtra, planForDate, roleForPage, studyQueue, type DayPlan, type ExtraChoice } from '@/lib/planner';
+import { applyBilan, hasLog, slotLabel, isExtra, planExtra, planForDate, roleForPage, studyQueue, type DayPlan, type ExtraChoice } from '@/lib/planner';
 import { ROLE_LABEL, pageSegments, segmentText } from '@/lib/refs';
 import { newId } from '@/lib/defaults';
 import type { AppState, Grade, ItemResult, ItemRole, LogEntry, PlanItem } from '@/lib/types';
@@ -24,7 +24,8 @@ export function Today({ state, today, update, openBilan }: {
   const basePlan = useMemo(() => planForDate(state, date), [state, date]);
   const plan = useMemo<DayPlan>(() => {
     if (!convert || !basePlan.slot) return basePlan;
-    return planForDate({ ...state, slots: state.slots.map((s) => (s.id === basePlan.slot!.id ? { ...s, kind: 'revision' } : s)) }, date);
+    const ids = basePlan.slot.id.split('+');
+    return planForDate({ ...state, slots: state.slots.map((s) => (ids.includes(s.id) ? { ...s, kind: 'revision' } : s)) }, date);
   }, [convert, basePlan, state, date]);
 
   const log = state.logs.find((l) => l.date === date && !isExtra(l));
@@ -63,7 +64,7 @@ export function Today({ state, today, update, openBilan }: {
         </>
       ) : log ? (
         <>
-          <Hero label={label} title={cap(formatLong(date))} sub={`${SLOT_LABEL[plan.slot.kind]} · ${formatDuration(plan.slot.minutes)}`} done={log.items.filter((i) => i.done !== 'non').length} total={log.items.length} />
+          <Hero label={label} title={cap(formatLong(date))} sub={slotLabel(plan.slot)} done={log.items.filter((i) => i.done !== 'non').length} total={log.items.length} />
           <div className="banner good">Séance validée{log.recited ? ', récitée à quelqu’un' : ''}. Bravo !</div>
           {extraButton}
           <LogSummary log={log} />
@@ -130,7 +131,7 @@ function FirstSession({ state }: { state: AppState }) {
   return (
     <>
       <h2>Première séance : {formatLong(first.date)}</h2>
-      <p className="muted small">{SLOT_LABEL[first.slot.kind]} · {formatDuration(first.slot.minutes)}</p>
+      <p className="muted small">{slotLabel(first.slot)}</p>
       <PlanList items={first.items} />
     </>
   );
@@ -274,7 +275,7 @@ function Session({ state, plan, update, isToday, convertBanner, focusBilan, afte
 
   return (
     <>
-      <Hero label={isToday ? "Aujourd'hui" : 'Hier'} title={cap(formatLong(plan.date))} sub={`${SLOT_LABEL[plan.slot!.kind]} · ${formatDuration(plan.slot!.minutes)}`} done={done} total={d.items.length} />
+      <Hero label={isToday ? "Aujourd'hui" : 'Hier'} title={cap(formatLong(plan.date))} sub={slotLabel(plan.slot!)} done={done} total={d.items.length} />
 
       {convertBanner && (
         <div className="banner warn small">

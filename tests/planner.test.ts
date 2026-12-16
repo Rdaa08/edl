@@ -146,3 +146,21 @@ describe('pages reprises en cours de route', () => {
     expect(dueNotifications(s, '2027-01-05', 23 * 60 + 40)).toEqual([]);
   });
 });
+
+import { planForDate as planDay, slotLabel } from '../lib/planner';
+describe('plusieurs créneaux le même jour', () => {
+  it('additionne étude 2 h et révision 30 min le samedi', () => {
+    const s0 = rState();
+    const s = { ...s0, slots: s0.slots.map((sl) => (sl.id === 'semaine' ? { ...sl, days: [1, 2, 3, 4, 5, 6] } : sl)) };
+    const sat = '2027-01-09';
+    const slot = slotForDate(s, sat)!;
+    expect(slot.minutes).toBe(150);
+    expect(slot.studyMinutes).toBe(120);
+    expect(slotLabel(slot)).toBe('Étude 2 h + révision 30 min');
+    const plan = planDay(s, sat);
+    expect(plan.items.some((i) => i.role === 'etude')).toBe(true);
+    expect(plan.items.some((i) => i.role !== 'etude')).toBe(true);
+    // Un seul créneau : inchangé
+    expect(slotLabel(slotForDate(s, '2027-01-05')!)).toBe('Révision · 30 min');
+  });
+});

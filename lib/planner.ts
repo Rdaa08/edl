@@ -1,5 +1,5 @@
 import { PAGES, PAGE_COUNT, SURAHS } from './quran-data';
-import { addDays, diffDays, weekKey, weekday } from './dates';
+import { addDays, diffDays, formatDuration, weekKey, weekday } from './dates';
 import type { AppState, Goal, Grade, ItemResult, Level, LogEntry, PageState, PlanItem, Settings, Slot } from './types';
 
 /** Intervalles de révision en jours : J+1, J+3, J+7, J+14, J+30, puis entretien. */
@@ -74,7 +74,32 @@ export function slotForDate(state: AppState, date: string): Slot | null {
     const chosen = state.floatingChoice[wk]?.[slot.id] ?? slot.days[0];
     if (chosen === wd) return slot;
   }
-  return state.slots.find((s) => !s.floating && s.days.includes(wd)) ?? null;
+  const fixed = state.slots.filter((s) => !s.floating && s.days.includes(wd));
+  return fixed.length > 1 ? combineSlots(fixed, wd) : fixed[0] ?? null;
+}
+
+/** Minutes d'étude d'un créneau (le reste est de la révision). */
+export function slotStudyMinutes(slot: Slot): number {
+  if (slot.studyMinutes !== undefined) return slot.studyMinutes;
+  return slot.kind === 'etude' ? slot.minutes : slot.kind === 'mixte' ? slot.minutes / 2 : 0;
+}
+
+/** Plusieurs créneaux fixes le même jour : on les additionne en une seule séance. */
+function combineSlots(slots: Slot[], wd: number): Slot {
+  const minutes = slots.reduce((n, s) => n + s.minutes, 0);
+  const studyMinutes = slots.reduce((n, s) => n + slotStudyMinutes(s), 0);
+  const kind = studyMinutes === 0 ? 'revision' : studyMinutes === minutes ? 'etude' : 'mixte';
+  return { id: slots.map((s) => s.id).join('+'), days: [wd], minutes, kind, floating: false, studyMinutes };
+}
+
+/** Libellé d'une séance : « Étude · 2 h », ou « Étude 2 h + révision 30 min » pour un créneau combiné. */
+export function slotLabel(slot: Slot): string {
+  const study = slotStudyMinutes(slot);
+  const names = { etude: 'Étude', revision: 'Révision', mixte: 'Mixte' } as const;
+  if (slot.studyMinutes !== undefined && study > 0 && study < slot.minutes) {
+    return `Étude ${formatDuration(study)} + révision ${formatDuration(slot.minutes - study)}`;
+  }
+  return `${names[slot.kind]} · ${formatDuration(slot.minutes)}`;
 }
 
 export function studyBudget(settings: Settings, minutes: number): number {
@@ -169,7 +194,7 @@ export function planForDate(state: AppState, date: string): DayPlan {
   const empty: DayPlan = { date, slot, items: [], backlog: 0, suggestConvert: false };
   if (!slot) return empty;
   const st = state.settings;
-  const studyMin = slot.kind === 'etude' ? slot.minutes : slot.kind === 'mixte' ? slot.minutes / 2 : 0;
+  const studyMin = slotStudyMinutes(slot);
   const reviewMin = slot.minutes - studyMin;
   const items: PlanItem[] = studyMin > 0 ? studyItems(state, date, studyMin) : [];
 
