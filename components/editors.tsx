@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { SURAHS } from '@/lib/quran-data';
-import { JOURS_COURTS, formatDuration, jourNom } from '@/lib/dates';
+import { JOURS_COURTS, cap, formatDuration, jourNom } from '@/lib/dates';
 import { goalPages } from '@/lib/planner';
 import { newId } from '@/lib/defaults';
 import type { Goal, GoalKind, Level, Settings, Slot, SlotKind } from '@/lib/types';
@@ -142,6 +142,9 @@ export function SlotsEditor({ slots, onChange }: { slots: Slot[]; onChange: (s: 
             Flottant : une fois par semaine, le jour est choisi parmi ceux cochés. Il remplace le créneau habituel de ce jour.
           </label>
         </div>
+      ))}
+      {order.filter((d) => slots.filter((s) => !s.floating && s.days.includes(d)).length > 1).map((d) => (
+        <p key={d} className="muted small">{cap(jourNom(d))} : plusieurs créneaux, ils sont additionnés en une seule séance.</p>
       ))}
       <button type="button" onClick={() => onChange([...slots, { id: newId(), days: [6], minutes: 60, kind: 'revision', floating: false }])}>+ Ajouter un créneau</button>
     </div>

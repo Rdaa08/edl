@@ -23,6 +23,8 @@ export type Slot = {
   kind: SlotKind;
   /** Un créneau flottant a lieu un seul jour par semaine, choisi parmi `days`. Il remplace le créneau fixe de ce jour-là. */
   floating: boolean;
+  /** Créneau combiné (plusieurs créneaux fixes le même jour) : minutes consacrées à l'étude. Calculé, jamais enregistré. */
+  studyMinutes?: number;
 };
 
 export type PageState = {
