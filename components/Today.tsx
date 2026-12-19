@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useMemo, useState } from 'react';
 import { addDays, cap, diffDays, formatDuration, formatLong, formatShort } from '@/lib/dates';
-import { applyBilan, hasLog, slotLabel, isExtra, planExtra, planForDate, roleForPage, studyQueue, type DayPlan, type ExtraChoice } from '@/lib/planner';
+import { applyBilan, completeBilan, complementPlan, hasLog, slotLabel, isExtra, planExtra, planForDate, roleForPage, studyQueue, type DayPlan, type ExtraChoice } from '@/lib/planner';
 import { ROLE_LABEL, pageSegments, segmentText } from '@/lib/refs';
 import { newId } from '@/lib/defaults';
 import type { AppState, Grade, ItemResult, ItemRole, LogEntry, PlanItem } from '@/lib/types';
@@ -29,6 +29,7 @@ export function Today({ state, today, update, openBilan }: {
   }, [convert, basePlan, state, date]);
 
   const log = state.logs.find((l) => l.date === date && !isExtra(l));
+  const rest = useMemo(() => (log ? complementPlan(state, date, log) : null), [state, date, log]);
   const extras = state.logs.filter((l) => l.date === date && isExtra(l));
   const beforeStart = diffDays(today, state.settings.startDate) < 0;
   const label = date === today ? "Aujourd'hui" : 'Hier';
@@ -61,6 +62,14 @@ export function Today({ state, today, update, openBilan }: {
           <Hero label={label} title={cap(formatLong(date))} sub="Jour de repos" />
           <p className="muted small">Pas de séance prévue. Tu as du temps quand même ? Ajoute une séance en plus.</p>
           {extraButton}
+        </>
+      ) : log && rest ? (
+        <>
+          <div className="banner">Ta semaine type a changé : une partie de la séance reste à faire. Ce que tu as déjà validé est gardé.</div>
+          <Session key={date + 'rest'} state={state} plan={rest} update={update} isToday={date === today}
+            convertBanner={null} focusBilan={openBilan} after={null}
+            onSave={(entry) => update((s) => completeBilan(s, log, entry, plan.slot!.id))} />
+          <LogSummary log={log} />
         </>
       ) : log ? (
         <>
@@ -239,8 +248,9 @@ function SessionItems({ d, setD, onSave, removable, extraAction, requireDone }: 
   );
 }
 
-function Session({ state, plan, update, isToday, convertBanner, focusBilan, after }: {
+function Session({ state, plan, update, isToday, convertBanner, focusBilan, after, onSave }: {
   state: AppState; plan: DayPlan; update: Update; isToday: boolean; after: React.ReactNode;
+  onSave?: (entry: LogEntry) => void;
   convertBanner: { backlog: number; on: boolean; toggle: () => void } | null; focusBilan: boolean;
 }) {
   const [d, setDraft] = useState<Draft>(() => toDraft(plan.items));
@@ -269,7 +279,8 @@ function Session({ state, plan, update, isToday, convertBanner, focusBilan, afte
   const nextStudy = plan.slot!.kind !== 'revision' ? studyQueue(state).find((p) => !d.items.some((i) => i.page === p)) : undefined;
 
   const save = () => {
-    update((s) => applyBilan(s, { date: plan.date, slotId: plan.slot!.id, items: d.items, recited: d.recited, note: d.note.trim() || undefined }));
+    const entry: LogEntry = { date: plan.date, slotId: plan.slot!.id, items: d.items, recited: d.recited, note: d.note.trim() || undefined };
+    if (onSave) onSave(entry); else update((s) => applyBilan(s, entry));
     try { localStorage.removeItem(draftKey(plan.date)); } catch {}
   };
 

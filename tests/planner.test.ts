@@ -164,3 +164,29 @@ describe('plusieurs créneaux le même jour', () => {
     expect(slotLabel(slotForDate(s, '2027-01-05')!)).toBe('Révision · 30 min');
   });
 });
+
+import { completeBilan, complementPlan } from '../lib/planner';
+describe('semaine type modifiée après validation', () => {
+  it('propose la révision ajoutée et la fusionne au bilan du jour', () => {
+    const s0 = rState();
+    const sat = '2027-01-09';
+    const studyPlan = planDay(s0, sat);
+    const base = { date: sat, slotId: studyPlan.slot!.id, items: studyPlan.items.map((i) => ({ ...i, done: 'fait' as const, grade: 'bien' as const })) };
+    let s = applyBilan(s0, base);
+    expect(complementPlan(s, sat, s.logs.find((l) => l.date === sat)!)).toBeNull();
+    // Ajout de la révision 30 min le samedi
+    s = { ...s, slots: s.slots.map((sl) => (sl.id === 'semaine' ? { ...sl, days: [1, 2, 3, 4, 5, 6] } : sl)) };
+    const log = s.logs.find((l) => l.date === sat)!;
+    const rest = complementPlan(s, sat, log)!;
+    expect(rest.slot!.id).toBe('semaine');
+    expect(rest.items.length).toBeGreaterThan(0);
+    expect(rest.items.every((i) => i.role !== 'etude')).toBe(true);
+    const add = { date: sat, slotId: 'semaine', items: rest.items.map((i) => ({ ...i, done: 'fait' as const, grade: 'bien' as const })) };
+    const s2 = completeBilan(s, log, add, 'samedi+semaine');
+    const day = s2.logs.filter((l) => l.date === sat);
+    expect(day).toHaveLength(1);
+    expect(day[0].slotId).toBe('samedi+semaine');
+    expect(day[0].items).toHaveLength(base.items.length + add.items.length);
+    expect(complementPlan(s2, sat, day[0])).toBeNull();
+  });
+});
