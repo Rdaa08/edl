@@ -348,6 +348,34 @@ function minGrade(a: Grade, b: Grade): Grade {
   return GRADE_ORDER[Math.min(GRADE_ORDER.indexOf(a), GRADE_ORDER.indexOf(b))];
 }
 
+/**
+ * Séance déjà validée, puis semaine type modifiée (ex. révision ajoutée le même jour) :
+ * plan de la partie qui reste, à partir des seuls créneaux pas encore couverts par le bilan.
+ */
+export function complementPlan(state: AppState, date: string, log: LogEntry): DayPlan | null {
+  const slot = slotForDate(state, date);
+  if (!slot || isExtra(log)) return null;
+  const covered = log.slotId.split('+');
+  const missing = slot.id.split('+').filter((id) => !covered.includes(id));
+  if (missing.length === 0 || missing.length === slot.id.split('+').length) return null;
+  const plan = planForDate({ ...state, slots: state.slots.filter((s) => missing.includes(s.id)) }, date);
+  const items = plan.items.filter((it) => !log.items.some((l) => l.page === it.page));
+  return items.length ? { ...plan, items } : null;
+}
+
+/** Ajoute le complément au bilan déjà fait du jour : un seul bilan, qui couvre toute la séance. */
+export function completeBilan(state: AppState, base: LogEntry, addition: LogEntry, fullSlotId: string): AppState {
+  const s = applyBilan(state, addition);
+  const merged: LogEntry = {
+    ...base,
+    slotId: fullSlotId,
+    items: [...base.items, ...addition.items],
+    recited: base.recited || addition.recited,
+    note: [base.note, addition.note].filter(Boolean).join(' · ') || undefined,
+  };
+  return { ...s, logs: s.logs.map((l) => (l === addition || (l.date === addition.date && l.slotId === addition.slotId) ? merged : l)) };
+}
+
 /** Applique un bilan et renvoie le nouvel état (l'état d'origine n'est pas modifié). */
 export function applyBilan(state: AppState, log: LogEntry): AppState {
   const pages = { ...state.pages };
